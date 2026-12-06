@@ -1,0 +1,8 @@
+{
+  "appId": "app.studio3d.app",
+  "appName": "3D Studio",
+  "webDir": "dist",
+  "backgroundColor": "#15171c",
+  "android": { "allowMixedContent": false, "webContentsDebuggingEnabled": false },
+  "plugins": { "SystemBars": { "insetsHandling": "css" } }
+}

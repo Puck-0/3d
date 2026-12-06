@@ -1,0 +1,18 @@
+@import "@fontsource/ibm-plex-sans/400.css";
+@import "@fontsource/ibm-plex-sans/500.css";
+@import "@fontsource/ibm-plex-sans/600.css";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html, body, #root { height: 100%; }
+body { @apply bg-base text-ink font-sans antialiased; overscroll-behavior: none; }
+:focus-visible { outline: 2px solid theme("colors.accent"); outline-offset: 2px; }
+select, input[type="text"] { @apply bg-raised border border-line rounded-md px-2 py-1.5 text-sm text-ink; }
+.btn { @apply inline-flex items-center justify-center gap-2 rounded-md border border-line bg-raised px-3 py-2 text-sm font-medium hover:border-muted disabled:opacity-40 disabled:cursor-not-allowed; }
+.btn-primary { @apply border-accent bg-accent text-base hover:brightness-110; }
+.seg { @apply flex rounded-md border border-line p-0.5; }
+.seg button { @apply flex-1 rounded px-2 py-1.5 text-xs font-medium text-muted; }
+.seg button[aria-pressed="true"] { @apply bg-raised text-ink; }
+.label { @apply text-xs font-medium text-muted mb-1.5; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

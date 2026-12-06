@@ -1,32 +1,39 @@
-# 3D Studio — Phase 1 (foundation)
+# 3D Studio
 
-Photos of a product -> textured 3D model via Meshy (API v2). React/Vite/R3F frontend, FastAPI backend.
+Turns photos of a physical product into a textured 3D model (Meshy AI), with a viewer, projects, and export.
+Android app (Capacitor APK built by GitHub Actions) + FastAPI backend.
 
-## Run
+> **Continuing in a new chat / with a new developer?** Read [`HANDOFF.md`](HANDOFF.md) first. It says exactly where the work stopped and what to do next.
+
+## Layout
+```
+apps/web/        React + TypeScript + Vite + Tailwind + React Three Fiber, wrapped with Capacitor for Android
+backend/         FastAPI: uploads, projects, Meshy provider, background task tracking (tests in backend/tests)
+assets/          app icon and splash sources
+scripts/         patch-android.py (version number, fixed signing key, keyboard behaviour)
+keystore/        debug.keystore: fixed signing key so every APK installs as an update
+docs/            PLAN.md (requirements + stages), DEPLOY_BACKEND.md
+.github/         build-apk.yml (APK on every push to main), ci.yml (tests on pull requests)
+.env.example     backend settings (copy to backend/.env)
+```
+
+## Get the APK (no tools needed on your PC)
+1. Create an empty GitHub repository and upload the contents of this folder to the `main` branch (keep the `keystore` and `.github` folders).
+2. Open **Actions**: *Build Android APK* starts by itself (about 10 minutes the first time).
+3. When it is green, open **Releases -> "3D Studio (latest build)"** and download `Studio3D.apk`.
+
+The app needs the backend to generate models: see `docs/DEPLOY_BACKEND.md`, then enter its HTTPS address in the app under **Settings -> Backend address**.
+
+## Run on a computer
 ```bash
 # backend
 cd backend && python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-cp ../.env.example .env          # set MESHY_API_KEY
-uvicorn app.main:app --reload    # http://localhost:8000
+pip install -r requirements-dev.txt
+cp ../.env.example .env            # set MESHY_API_KEY (or SIMULATION_MODE=true, which makes no model)
+uvicorn app.main:app --reload      # http://localhost:8000
+pytest -q                          # 24 tests
 
-# frontend (second terminal)
-cd frontend && npm install && npm run dev   # http://localhost:5173
+# web
+cd apps/web && npm install && npm run dev   # http://localhost:5173
+npm test && npm run typecheck && npm run build
 ```
-No key yet? Set `SIMULATION_MODE=true` to exercise upload and task tracking. It never produces a model and ends as "simulated".
-
-## Status (end of Phase 1)
-Implemented and tested: backend upload validation (type, size, real image check), local image checks, project CRUD,
-generate with duplicate/active-task guards, rate limiting, background task tracking that resumes after restart,
-asset download into project storage, provider abstraction (`backend/app/providers`), `backend/smoke_test.py` (passes),
-frontend type-check and production build (pass).
-
-Not tested: any real Meshy call (needs a key and paid credits), the viewer with a real GLB, mobile layout on a device.
-Not implemented yet: AI image analysis, Blender conversion/optimization, validation checks, Supabase, auth, ZIP export.
-
-## Notes
-- Meshy request fields follow https://docs.meshy.ai/api/v2/ (image-to-3d, multi-image-to-3d, tasks). Task status
-  names beyond PENDING/SUCCEEDED are assumed from v1 (IN_PROGRESS, FAILED, CANCELED); unknown values are treated as running.
-- Meshy's free plan cannot use the API (402). Credits are shown only as reported by Meshy.
-- Viewer lighting presets load HDR files from a CDN, so they need internet access.
-- File URLs are unsigned; project ids are random UUIDs. Add auth before exposing this publicly (Phase 5).
