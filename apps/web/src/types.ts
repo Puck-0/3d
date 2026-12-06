@@ -11,7 +11,7 @@ export interface ImageInfo {
   analysis: { dominant_colors?: { hex: string; share: number }[]; warnings?: string[] };
 }
 export interface GenSettings {
-  provider: "meshy"; quality_profile: "high" | "balanced" | "realtime"; enable_pbr: boolean;
+  provider: "meshy" | "hf_space"; quality_profile: "high" | "balanced" | "realtime"; enable_pbr: boolean;
   texture_resolution: "2k" | "4k" | "8k"; geometry_resolution: "standard" | "2k";
   target_formats: ("glb" | "obj" | "fbx" | "usdz")[];
 }

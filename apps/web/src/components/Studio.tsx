@@ -19,7 +19,7 @@ export default function Studio({ projectId, onProject }: { projectId: string | n
 
   const load = useCallback((p: Project) => { setProject(p); }, []);
 
-  useEffect(() => { api.health().then(setHealth).catch(() => setHealth({ provider: null, simulation: false, ready: false, message: "Cannot reach the backend. Start it with: uvicorn app.main:app", limits: { max_images: 4, max_upload_mb: 20 } })); }, []);
+  useEffect(() => { api.health().then(setHealth).catch(() => setHealth({ provider: null, simulation: false, ready: false, message: "Cannot reach the backend. Enter its HTTPS address in Settings -> Backend address.", limits: { max_images: 4, max_upload_mb: 20 } })); }, []);
   useEffect(() => {
     (async () => {
       try {

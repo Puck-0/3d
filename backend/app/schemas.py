@@ -19,7 +19,7 @@ class ImageInfo(BaseModel):
 
 
 class GenSettings(BaseModel):
-    provider: Literal["meshy"] = "meshy"
+    provider: Literal["meshy", "hf_space"] = "meshy"   # informational; the server decides
     quality_profile: Literal["high", "balanced", "realtime"] = "balanced"
     enable_pbr: bool = True
     texture_resolution: Literal["2k", "4k", "8k"] = "2k"

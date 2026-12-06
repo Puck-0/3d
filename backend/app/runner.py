@@ -24,6 +24,10 @@ async def _set(pid, tid, **kw):
 
 
 async def _download(url: str, dest) -> None:
+    if url.startswith("file://"):   # provider already produced a local file (Hugging Face Space)
+        import shutil
+        await asyncio.to_thread(shutil.copyfile, url[len("file://"):], dest)
+        return
     async with httpx.AsyncClient(timeout=httpx.Timeout(120.0, connect=15.0), follow_redirects=True) as c:
         async with c.stream("GET", url) as r:
             r.raise_for_status()

@@ -9,7 +9,7 @@ Requirements
 
 Steps
 1. Build: `docker build -t studio-backend backend/`
-2. Run with environment variables (see `.env.example`): `MESHY_API_KEY`, `DATA_DIR=/data`,
+2. Run with environment variables (see `.env.example`): `HF_TOKEN` (free path) or `MESHY_API_KEY`, `DATA_DIR=/data`,
    `ALLOWED_ORIGINS=https://localhost,capacitor://localhost` (the origins the Android WebView uses).
 3. Check `https://YOUR-HOST/api/health`. It should show `"ready": true`.
 4. In the app: Settings -> Backend address -> paste the HTTPS address.

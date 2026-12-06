@@ -3,7 +3,7 @@
 Turns photos of a physical product into a textured 3D model (Meshy AI), with a viewer, projects, and export.
 Android app (Capacitor APK built by GitHub Actions) + FastAPI backend.
 
-> **Continuing in a new chat / with a new developer?** Read [`HANDOFF.md`](HANDOFF.md) first. It says exactly where the work stopped and what to do next.
+> **Continuing in a new chat / with a new developer?** Read [`HANDOFF.md`](HANDOFF.md) first (then `docs/PLAN.md` and `docs/FREE_STACK_RESEARCH.md`). It says exactly where the work stopped and what to do next.
 
 ## Layout
 ```

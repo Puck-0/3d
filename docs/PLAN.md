@@ -26,14 +26,18 @@ works on touch. Must load the real generated GLB.
 Checks: missing textures, invalid file, empty geometry, excessive polygons, missing materials, wrong orientation, invalid dimensions.
 
 ## Stages
+**Direction change (2026-12-06):** the owner wants a **100% free ($0) personal-use** solution. Meshy's API needs a paid plan, so the primary
+provider becomes a free open model through a Hugging Face Space; see `docs/FREE_STACK_RESEARCH.md` (unverified research) and the proposed
+stage list below. **The owner has not yet confirmed the architecture: confirm it first (HANDOFF.md, next steps).**
+
 | Stage | Scope | Status |
 |---|---|---|
-| 0 | Foundation: monorepo, Capacitor APK build in CI, fixed signing key, tests, docs, backend Dockerfile | **done** (APK build itself not yet run on GitHub) |
-| 1 | Real Meshy generation end to end + viewer verified with a real GLB; local-first project cache on the phone (IndexedDB); mobile polish | next |
-| 2 | Blender in Docker: real GLB/GLTF/OBJ/FBX conversion, validation checks, optimization profiles, ZIP export | |
-| 3 | Supabase: auth, database, storage, row-level security with SQL tests; Meshy key and credits protected per user | |
-| 4 | AI image analysis (category, colors, materials, limitations) and angle recommendations; extra providers | |
-| 5 | Hardening: large-model tests, external-app open tests (Blender/Unity), accessibility, performance | |
+| 0 | Foundation: monorepo, Capacitor APK build in CI, fixed signing key, tests, docs, backend Dockerfile | **done, APK build confirmed working by the owner** |
+| 1 | (in progress: HfSpaceProvider done and mock-tested; R2, hosting, real generation pending) Free pipeline: `HfSpaceProvider` (gradio_client), storage on Cloudflare R2 or Supabase Storage (free hosts have no disk), free backend host, first real generation, viewer verified with a real GLB, clearer "set backend address" message in the app | next |
+| 2 | Optimization/validation with gltf-transform + trimesh (no Blender in free containers); GLB/GLTF/OBJ export; resolve FBX export question; ZIP export | |
+| 3 | Auth (Supabase free) or Cloudflare Access so the backend URL is protected; local-first phone cache (IndexedDB) | |
+| 4 | AI image analysis, angle recommendations, extra providers (Meshy paid, Tripo, self-hosted) | |
+| 5 | Hardening: large-model tests, opening exports in Blender/Unity, accessibility, performance | |
 
 ## Design decisions made so far
 - Meshy API v2 (`/openapi/v2/image-to-3d`, `/multi-image-to-3d`, `/tasks/{id}`), `ai_model: latest`, `texture_model: meshy-7`

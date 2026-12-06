@@ -60,7 +60,7 @@ async def health():
         "provider": p.name if p else None,
         "simulation": bool(p and p.simulated),
         "ready": p is not None,
-        "message": None if p else "No generation provider configured. Set MESHY_API_KEY in backend/.env (or SIMULATION_MODE=true for a labeled dev run that makes no model).",
+        "message": None if p else "No generation provider configured. Set HF_TOKEN (free Hugging Face provider) or MESHY_API_KEY in the backend environment.",
         "limits": {"max_images": settings.max_images, "max_upload_mb": settings.max_upload_mb},
     }
 
@@ -159,7 +159,7 @@ async def generate(pid: str, body: GenSettings, request: Request, force: bool = 
     generate_limit.check(_ip(request))
     provider = get_provider()
     if not provider:
-        raise HTTPException(503, "No generation provider configured. Set MESHY_API_KEY in backend/.env.")
+        raise HTTPException(503, "No generation provider configured. Set HF_TOKEN or MESHY_API_KEY on the backend.")
     proj = await _project(pid)
     if not proj.images:
         raise HTTPException(400, "Add at least one image first.")
@@ -179,6 +179,7 @@ async def generate(pid: str, body: GenSettings, request: Request, force: bool = 
         raise HTTPException(e.status if e.status in (401, 402, 403, 429) else 502, e.message)
     task = Task(id=created.id, provider=provider.name, created_at=time.time(), settings=body,
                 request_hash=h, consumed_credits=created.consumed_credits, simulated=provider.simulated)
+    body.provider = provider.name if provider.name in ("meshy", "hf_space") else body.provider
     def fn(p: Project):
         p.settings = body
         p.tasks.append(task)
