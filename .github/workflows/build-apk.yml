@@ -1,0 +1,121 @@
+name: Build APK
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      - name: Update notice helper
+        env:
+          UU_B64: 'KGZ1bmN0aW9uIHV1QmFubmVyKCl7CiAgdHJ5ewogICAgdmFyIEM9d2luZG93LkNhcGFjaXRvcjsKICAgIGlmKCEoQyYmQy5pc05hdGl2ZVBsYXRmb3JtJiZDLmlzTmF0aXZlUGxhdGZvcm0oKSkpcmV0dXJuOwogICAgdmFyIEI9cGFyc2VJbnQoJ19fVVVfQlVJTERfXycsMTApLFI9J19fVVVfUkVQT19fJzsKICAgIGlmKGlzTmFOKEIpfHwhL15bXHcuLV0rXC9bXHcuLV0rJC8udGVzdChSKSlyZXR1cm47CiAgICB2YXIgYXI9L15hci9pLnRlc3QobmF2aWdhdG9yLmxhbmd1YWdlfHwnJyksc2hvd249ZmFsc2U7CiAgICB2YXIgVD1hcj97bTon2YrZiNis2K8g2KXYtdiv2KfYsSDYrNiv2YrYryDZhdmGINin2YTYqti32KjZitmCJyx1OifYqtit2K/ZitirJyxsOifZhNin2K3Zgtin2YsnfTp7bTonQSBuZXcgdmVyc2lvbiBpcyBhdmFpbGFibGUnLHU6J1VwZGF0ZScsbDonTGF0ZXInfTsKICAgIGZ1bmN0aW9uIHNob3codGFnLHVybCl7CiAgICAgIGlmKHNob3duKXJldHVybjt0cnl7aWYoc2Vzc2lvblN0b3JhZ2UuZ2V0SXRlbSgndXVfc2tpcCcpPT09dGFnKXJldHVybn1jYXRjaChlKXt9CiAgICAgIHNob3duPXRydWU7CiAgICAgIHZhciBkPWRvY3VtZW50LmNyZWF0ZUVsZW1lbnQoJ2RpdicpOwogICAgICBkLnN0eWxlLmNzc1RleHQ9J3Bvc2l0aW9uOmZpeGVkO2xlZnQ6MTJweDtyaWdodDoxMnB4O2JvdHRvbTpjYWxjKDEycHggKyBlbnYoc2FmZS1hcmVhLWluc2V0LWJvdHRvbSwwcHgpKTt6LWluZGV4OjIxNDc0ODM2NDc7ZGlzcGxheTpmbGV4O2dhcDo4cHg7YWxpZ24taXRlbXM6Y2VudGVyO3BhZGRpbmc6MTJweCAxNHB4O2JvcmRlci1yYWRpdXM6MTRweDtiYWNrZ3JvdW5kOiMxZjI0MzA7Y29sb3I6I2ZmZjtmb250OjE0cHggc3lzdGVtLXVpLHNhbnMtc2VyaWY7Ym94LXNoYWRvdzowIDZweCAyNHB4IHJnYmEoMCwwLDAsLjM1KSc7CiAgICAgIGQuc2V0QXR0cmlidXRlKCdkaXInLGFyPydydGwnOidsdHInKTsKICAgICAgdmFyIHQ9ZG9jdW1lbnQuY3JlYXRlRWxlbWVudCgnc3BhbicpO3Quc3R5bGUuZmxleD0nMSc7dC50ZXh0Q29udGVudD1ULm0rJyAoJyt0YWcrJyknOwogICAgICB2YXIgYj1kb2N1bWVudC5jcmVhdGVFbGVtZW50KCdidXR0b24nKTtiLnRleHRDb250ZW50PVQudTtiLnN0eWxlLmNzc1RleHQ9J2JvcmRlcjowO2JvcmRlci1yYWRpdXM6MTBweDtwYWRkaW5nOjhweCAxNHB4O2JhY2tncm91bmQ6IzdjNWNmZjtjb2xvcjojZmZmO2ZvbnQtd2VpZ2h0OjcwMCc7CiAgICAgIHZhciB4PWRvY3VtZW50LmNyZWF0ZUVsZW1lbnQoJ2J1dHRvbicpO3gudGV4dENvbnRlbnQ9VC5sO3guc3R5bGUuY3NzVGV4dD0nYm9yZGVyOjA7YmFja2dyb3VuZDp0cmFuc3BhcmVudDtjb2xvcjojYWFiO3BhZGRpbmc6OHB4JzsKICAgICAgYi5vbmNsaWNrPWZ1bmN0aW9uKCl7bG9jYXRpb24uaHJlZj11cmx9OwogICAgICB4Lm9uY2xpY2s9ZnVuY3Rpb24oKXt0cnl7c2Vzc2lvblN0b3JhZ2Uuc2V0SXRlbSgndXVfc2tpcCcsdGFnKX1jYXRjaChlKXt9ZC5yZW1vdmUoKX07CiAgICAgIGQuYXBwZW5kQ2hpbGQodCk7ZC5hcHBlbmRDaGlsZChiKTtkLmFwcGVuZENoaWxkKHgpO2RvY3VtZW50LmJvZHkuYXBwZW5kQ2hpbGQoZCk7CiAgICB9CiAgICBmdW5jdGlvbiBjaGVjaygpewogICAgICBmZXRjaCgnaHR0cHM6Ly9hcGkuZ2l0aHViLmNvbS9yZXBvcy8nK1IrJy9yZWxlYXNlcy9sYXRlc3QnLHtoZWFkZXJzOntBY2NlcHQ6J2FwcGxpY2F0aW9uL3ZuZC5naXRodWIranNvbid9fSkudGhlbihmdW5jdGlvbihyKXtyZXR1cm4gci5vaz9yLmpzb24oKTpudWxsfSkudGhlbihmdW5jdGlvbihqKXsKICAgICAgICBpZighailyZXR1cm47dmFyIG49cGFyc2VJbnQoU3RyaW5nKGoudGFnX25hbWV8fCcnKS5yZXBsYWNlKC9edi8sJycpLDEwKTsKICAgICAgICB2YXIgYT0oai5hc3NldHN8fFtdKS5maWx0ZXIoZnVuY3Rpb24oeCl7cmV0dXJuIC9cLmFwayQvaS50ZXN0KHgubmFtZSl9KVswXTsKICAgICAgICBpZihpc05hTihuKXx8bjw9Qnx8IWEpcmV0dXJuO3Nob3coai50YWdfbmFtZSxhLmJyb3dzZXJfZG93bmxvYWRfdXJsKTsKICAgICAgfSkuY2F0Y2goZnVuY3Rpb24oKXt9KTsKICAgIH0KICAgIHNldFRpbWVvdXQoY2hlY2ssMzAwMCk7CiAgICBkb2N1bWVudC5hZGRFdmVudExpc3RlbmVyKCd2aXNpYmlsaXR5Y2hhbmdlJyxmdW5jdGlvbigpe2lmKCFkb2N1bWVudC5oaWRkZW4pY2hlY2soKX0pOwogIH1jYXRjaChlKXt9Cn0pKCk7'
+          UU_BUILD: ${{ github.run_number }}
+          UU_REPO: ${{ github.repository }}
+        run: |
+          echo "$UU_B64" | base64 -d > /tmp/uu.js
+          cat > /tmp/uu_inject.py <<'PYU'
+          import os,sys,json,re
+          mode,base=sys.argv[1],sys.argv[2]
+          d=base
+          if mode=='cap':
+              w='www'
+              try:
+                  w=json.load(open(os.path.join(base,'capacitor.config.json'))).get('webDir','www')
+              except Exception:
+                  for n in ('capacitor.config.ts','capacitor.config.js'):
+                      try:
+                          m=re.search('webDir[ ]*:[ ]*[\x22\x27]([^\x22\x27]+)',open(os.path.join(base,n)).read())
+                          if m:
+                              w=m.group(1)
+                              break
+                      except Exception:
+                          pass
+              d=os.path.join(base,w)
+          p=os.path.join(d,'index.html')
+          if not os.path.isfile(p):
+              print('no index.html at',p)
+              sys.exit(0)
+          h=open(p,encoding='utf-8',errors='ignore').read()
+          if 'uploader-update' in h:
+              sys.exit(0)
+          js=open('/tmp/uu.js',encoding='utf-8').read().replace('__UU_BUILD__',os.environ['UU_BUILD']).replace('__UU_REPO__',os.environ['UU_REPO'])
+          tag='<script id="uploader-update">'+js+'</scr'+'ipt>'
+          i=h.lower().rfind('</body>')
+          h=h[:i]+tag+h[i:] if i>=0 else h+tag
+          open(p,'w',encoding='utf-8').write(h)
+          print('update notice added to',p)
+          PYU
+      - name: Wrap web app
+        run: |
+          mkdir -p /tmp/cap/www
+          cp -r "frontend"/. /tmp/cap/www/
+          python3 /tmp/uu_inject.py web /tmp/cap/www || true
+          cd /tmp/cap
+          npm init -y
+          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          NAME=$(basename "$GITHUB_REPOSITORY")
+          SLUG=$(echo "$NAME" | tr A-Z a-z | tr -cd a-z0-9)
+          OWNER=$(dirname "$GITHUB_REPOSITORY" | tr A-Z a-z | tr -cd a-z0-9)
+          [ -n "$SLUG" ] || SLUG=app
+          [ -n "$OWNER" ] || OWNER=user
+          npx cap init "$NAME" "com.u$OWNER.p$SLUG" --web-dir=www
+          npx cap add android
+          sed -i -E "s/versionCode [0-9]+/versionCode $(( $(date +%s) / 60 ))/" android/app/build.gradle || true
+          npx cap sync android
+          cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+      - name: Collect APK
+        run: |
+          APK=$(find . /tmp/cap -path "*outputs*" -name "*.apk" 2>/dev/null | head -1 || true)
+          echo "APK=$APK"
+          test -n "$APK"
+          NAME=$(basename "$GITHUB_REPOSITORY")
+          cp "$APK" "$GITHUB_WORKSPACE/$NAME.apk"
+          echo "APK_FILE=$NAME.apk" >> "$GITHUB_ENV"
+      - name: Sign APK (stable key, created automatically on the first build)
+        env:
+          KEY_B64: ${{ secrets.SIGN_KEY_B64 }}
+          CERT_B64: ${{ secrets.SIGN_CERT_B64 }}
+        run: |
+          SD=.github/signing
+          if [ -f "$SD/key.b64" ] && [ -f "$SD/cert.b64" ]; then
+            KEY_B64=$(cat "$SD/key.b64"); CERT_B64=$(cat "$SD/cert.b64")
+          fi
+          if [ -z "$KEY_B64" ] || [ -z "$CERT_B64" ]; then
+            echo "No signing key yet: creating one and saving it in the repository"
+            openssl genrsa -out "$RUNNER_TEMP/k.pem" 2048 2>/dev/null
+            openssl pkcs8 -topk8 -inform PEM -outform DER -in "$RUNNER_TEMP/k.pem" -out "$RUNNER_TEMP/new.pk8" -nocrypt
+            openssl req -new -x509 -key "$RUNNER_TEMP/k.pem" -sha256 -days 10950 -subj "/CN=$(basename "$GITHUB_REPOSITORY")" -outform DER -out "$RUNNER_TEMP/new.der"
+            KEY_B64=$(base64 -w0 "$RUNNER_TEMP/new.pk8"); CERT_B64=$(base64 -w0 "$RUNNER_TEMP/new.der")
+            mkdir -p "$SD"; echo "$KEY_B64" > "$SD/key.b64"; echo "$CERT_B64" > "$SD/cert.b64"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add "$SD/key.b64" "$SD/cert.b64"
+            git commit -m "Add app signing key" && git push || echo "::warning::Could not save the signing key; the next build may use a different key"
+          fi
+          echo "$KEY_B64" | base64 -d > "$RUNNER_TEMP/key.pk8"
+          echo "$CERT_B64" | base64 -d > "$RUNNER_TEMP/cert.der"
+          AS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner
+          if "$AS" sign --key "$RUNNER_TEMP/key.pk8" --cert "$RUNNER_TEMP/cert.der" --out "$RUNNER_TEMP/signed.apk" "$APK_FILE" && "$AS" verify "$RUNNER_TEMP/signed.apk"; then
+            mv "$RUNNER_TEMP/signed.apk" "$APK_FILE"
+            echo "APK signed with the stable key"
+          else
+            echo "::warning::Signing failed, keeping the debug signature"
+          fi
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.run_number }}
+          name: ${{ github.event.repository.name }} v${{ github.run_number }}
+          files: ${{ env.APK_FILE }}
