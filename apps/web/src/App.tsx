@@ -20,14 +20,14 @@ export default function App() {
     setPage("studio");
   };
   return (
-    <div className="flex h-full flex-col" style={{ paddingTop: "env(safe-area-inset-top)" }}>
+    <div className="flex h-full flex-col" style={{ paddingTop: "max(env(safe-area-inset-top), 12px)" }}>
       <header className="flex items-center gap-4 border-b border-line bg-panel px-3 py-2">
         <div className="flex items-center gap-2 font-semibold"><Boxes size={18} className="text-accent" />3D Studio</div>
-        <nav className="flex gap-1 overflow-x-auto" aria-label="Main">
+        <nav className="hidden gap-1 sm:flex" aria-label="Main">
           {NAV.map(n => (
             <button key={n.id} onClick={() => setPage(n.id)} aria-current={page === n.id ? "page" : undefined}
               className={`flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm ${page === n.id ? "bg-raised text-ink" : "text-muted hover:text-ink"}`}>
-              <n.icon size={15} /><span className={page === n.id ? "" : "hidden sm:inline"}>{n.label}</span>
+              <n.icon size={15} /><span>{n.label}</span>
             </button>
           ))}
         </nav>
@@ -38,6 +38,15 @@ export default function App() {
         {page === "history" && <HistoryPage onOpen={open} />}
         {page === "settings" && <SettingsPage />}
       </main>
+      <nav className="grid grid-cols-4 border-t border-line bg-panel sm:hidden" aria-label="Main (mobile)"
+        style={{ paddingBottom: "max(env(safe-area-inset-bottom), 6px)" }}>
+        {NAV.map(n => (
+          <button key={n.id} onClick={() => setPage(n.id)} aria-current={page === n.id ? "page" : undefined}
+            className={`flex flex-col items-center gap-0.5 py-2 text-[11px] ${page === n.id ? "text-accent" : "text-muted"}`}>
+            <n.icon size={20} /><span>{n.id === "history" ? "History" : n.id === "projects" ? "Projects" : n.label}</span>
+          </button>
+        ))}
+      </nav>
     </div>
   );
 }
