@@ -67,6 +67,7 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -137,16 +138,13 @@ public class SharedImagePlugin extends Plugin {
     private static JSObject copy(Context ctx, Uri uri) {
         try {
             ContentResolver cr = ctx.getContentResolver();
-            String mime = cr.getType(uri);
-            if (mime == null || !mime.startsWith("image/")) return null;
-            String ext = mime.contains("png") ? ".png" : mime.contains("webp") ? ".webp" : ".jpg";
-            String name = "shared-" + System.currentTimeMillis() + "-" + (int) (Math.random() * 1000) + ext;
             File dir = new File(ctx.getCacheDir(), "shared");
             if (!dir.exists() && !dir.mkdirs()) return null;
-            File out = new File(dir, name);
+            String base = "shared-" + System.currentTimeMillis() + "-" + (int) (Math.random() * 1000);
+            File tmp = new File(dir, base + ".tmp");
             InputStream in = cr.openInputStream(uri);
             if (in == null) return null;
-            OutputStream os = new FileOutputStream(out);
+            OutputStream os = new FileOutputStream(tmp);
             try {
                 byte[] buf = new byte[65536];
                 int n;
@@ -157,14 +155,51 @@ public class SharedImagePlugin extends Plugin {
                 os.close();
                 in.close();
             }
+            // Some apps (e.g. Brave) share images as ".bin" with a vague type, so read the real type from the file header.
+            String[] kind = sniff(tmp);
+            if (kind == null) {
+                tmp.delete();
+                return null;
+            }
+            File out = new File(dir, base + kind[0]);
+            if (!tmp.renameTo(out)) {
+                tmp.delete();
+                return null;
+            }
             JSObject o = new JSObject();
             o.put("path", out.getAbsolutePath());
-            o.put("name", name);
-            o.put("mime", mime);
+            o.put("name", out.getName());
+            o.put("mime", kind[1]);
             return o;
         } catch (Exception e) {
             return null;
         }
+    }
+
+    private static String[] sniff(File f) {
+        byte[] h = new byte[12];
+        int n;
+        try {
+            FileInputStream in = new FileInputStream(f);
+            try {
+                n = in.read(h);
+            } finally {
+                in.close();
+            }
+        } catch (Exception e) {
+            return null;
+        }
+        if (n >= 4 && h[0] == (byte) 0x89 && h[1] == 'P' && h[2] == 'N' && h[3] == 'G') {
+            return new String[] {".png", "image/png"};
+        }
+        if (n >= 3 && h[0] == (byte) 0xFF && h[1] == (byte) 0xD8) {
+            return new String[] {".jpg", "image/jpeg"};
+        }
+        if (n >= 12 && h[0] == 'R' && h[1] == 'I' && h[2] == 'F' && h[3] == 'F'
+                && h[8] == 'W' && h[9] == 'E' && h[10] == 'B' && h[11] == 'P') {
+            return new String[] {".webp", "image/webp"};
+        }
+        return null;
     }
 }
 """
