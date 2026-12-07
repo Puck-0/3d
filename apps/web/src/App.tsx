@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Boxes, FolderOpen, History, Settings as Cog, Layers } from "lucide-react";
 import Studio from "./components/Studio";
 import { HistoryPage, ProjectsPage, SettingsPage } from "./components/Pages";
+import { onShared } from "./lib/shared";
 
 type Page = "studio" | "projects" | "history" | "settings";
 const NAV: { id: Page; label: string; icon: typeof Boxes }[] = [
@@ -15,6 +16,7 @@ const NAV: { id: Page; label: string; icon: typeof Boxes }[] = [
 export default function App() {
   const [page, setPage] = useState<Page>("studio");
   const [projectId, setProjectId] = useState<string | null>(() => localStorage.getItem("studio.project"));
+  useEffect(() => onShared(() => setPage("studio")), []);   // a shared photo opens the Studio
   const open = (id: string | null) => {
     setProjectId(id);
     if (id) localStorage.setItem("studio.project", id); else localStorage.removeItem("studio.project");

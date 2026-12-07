@@ -1,6 +1,7 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ImagePlus, X, AlertTriangle } from "lucide-react";
 import { api, fileUrl } from "../api";
+import { onShared, takeShared } from "../lib/shared";
 import { VIEWS, type Health, type Project, type View } from "../types";
 
 interface Props { project: Project; health: Health | null; locked: boolean; onProject: (p: Project) => void }
@@ -28,6 +29,15 @@ export default function UploadPanel({ project, health, locked, onProject }: Prop
       setUploads(u => u.filter(x => x !== entry));
     }
   }
+
+  // Photos shared from the gallery: take them now (cold start) and whenever new ones arrive.
+  const addRef = useRef(add);
+  addRef.current = add;
+  useEffect(() => {
+    const run = () => { takeShared().then(fs => { if (fs.length) addRef.current(fs); }).catch(() => {}); };
+    run();
+    return onShared(run);
+  }, []);
 
   return (
     <div className="flex h-full flex-col gap-4 overflow-y-auto p-4">
