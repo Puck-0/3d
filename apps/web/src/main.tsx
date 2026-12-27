@@ -1,6 +1,17 @@
-import React from "react";
+import React, { useState } from "react";
 import ReactDOM from "react-dom/client";
 import "./index.css";
 import App from "./App";
+import Editor from "./editor/Editor";
 
-ReactDOM.createRoot(document.getElementById("root")!).render(<React.StrictMode><App /></React.StrictMode>);
+// The 3D editor is the home screen; AI generation stays available as an option.
+function Root() {
+  const [ai, setAI] = useState(false);
+  if (!ai) return <Editor onAI={() => setAI(true)} />;
+  return <div className="flex h-full flex-col">
+    <button className="py-3 text-accent" onClick={() => setAI(false)}>العودة إلى المحرر</button>
+    <div className="min-h-0 flex-1"><App /></div>
+  </div>;
+}
+
+ReactDOM.createRoot(document.getElementById("root")!).render(<React.StrictMode><Root /></React.StrictMode>);

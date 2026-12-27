@@ -1,3 +1,5 @@
+> **المسار الجديد (محرر النمذجة): اقرأ [`NEXT_CHAT.md`](NEXT_CHAT.md) أولًا.**
+
 # 3D Studio
 
 Turns photos of a physical product into a textured 3D model (Meshy AI), with a viewer, projects, and export.

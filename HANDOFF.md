@@ -1,3 +1,5 @@
+> **المسار الجديد (محرر النمذجة): اقرأ [`NEXT_CHAT.md`](NEXT_CHAT.md) أولًا.**
+
 # HANDOFF: read this first (for a new Claude chat or any developer)
 
 **How to use:** upload the project zip (or this folder) to a new chat and say: "Read HANDOFF.md and docs/PLAN.md, then continue from the Next steps."
