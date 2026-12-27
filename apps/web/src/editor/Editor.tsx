@@ -5,16 +5,10 @@ import * as THREE from "three";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { Kind, Item, Vec, History, NAMES, empty, commit, undo, redo, create, parse } from "./doc";
 import "./editor.css";
+import { geometryOf, materialProps } from "./geo";
+import CodePanel from "../code/CodePanel";
 
 const KEY = "studio.scene.v1";
-const geometry: Record<Kind, THREE.BufferGeometry> = {
-  box: new THREE.BoxGeometry(1, 1, 1),
-  sphere: new THREE.SphereGeometry(0.5, 32, 20),
-  cylinder: new THREE.CylinderGeometry(0.5, 0.5, 1, 32),
-  cone: new THREE.ConeGeometry(0.5, 1, 32),
-  torus: new THREE.TorusGeometry(0.35, 0.15, 16, 40),
-  plane: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
-};
 const rad = (v: Vec) => v.map(THREE.MathUtils.degToRad) as Vec;
 const round = (n: number) => Math.round(n * 1000) / 1000;
 type Mode = "translate" | "rotate" | "scale";
@@ -28,7 +22,7 @@ function load(): { h: History; error: string } {
 async function exportGLB(items: Item[]) {
   const scene = new THREE.Scene();
   for (const i of items) {
-    const m = new THREE.Mesh(geometry[i.kind], new THREE.MeshStandardMaterial({ color: i.color }));
+    const m = new THREE.Mesh(geometryOf(i), new THREE.MeshStandardMaterial(materialProps(i)));
     m.name = i.name; m.position.set(...i.position); m.rotation.set(...rad(i.rotation)); m.scale.set(...i.scale);
     scene.add(m);
   }
@@ -55,6 +49,7 @@ export default function Editor({ onAI }: { onAI: () => void }) {
   const [mode, setMode] = useState<Mode>("translate");
   const [snap, setSnap] = useState(true);
   const [mesh, setMesh] = useState<THREE.Mesh | null>(null);
+  const [coding, setCoding] = useState(false);
   const dragging = useRef(false);
   const touched = useRef(false);
   const items = h.doc.items;
@@ -77,19 +72,22 @@ export default function Editor({ onAI }: { onAI: () => void }) {
       <button onClick={() => change(undo)} disabled={!h.past.length}>تراجع</button>
       <button onClick={() => change(redo)} disabled={!h.future.length}>إعادة</button>
       <button onClick={() => exportGLB(items).catch(e => e.name !== "AbortError" && setError("فشل تصدير GLB"))} disabled={!items.length}>تصدير GLB</button>
+      <button onClick={() => setCoding(true)}>توليد بالكود</button>
       <button onClick={onAI}>توليد بالذكاء</button>
     </header>
     {error && <p role="alert">{error}</p>}
+    {coding && <CodePanel onClose={() => setCoding(false)} onDone={parts => { save([...items, ...parts]); setSelected(null); setCoding(false); }} />}
     <main>
-      <Canvas camera={{ position: [4, 3, 5], fov: 45 }} onPointerMissed={() => { if (!dragging.current) setSelected(null); }}>
+      <Canvas shadows camera={{ position: [4, 3, 5], fov: 45 }} onPointerMissed={() => { if (!dragging.current) setSelected(null); }}>
         <color attach="background" args={["#23262b"]} />
         <hemisphereLight args={["#ffffff", "#333844", 1.6]} />
-        <directionalLight position={[5, 8, 3]} intensity={1.8} />
+        <directionalLight position={[5, 8, 3]} intensity={1.8} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0005} />
+        <directionalLight position={[-6, 3, -4]} intensity={0.6} color="#9fc0ff" />
         <Grid infiniteGrid cellSize={0.25} sectionSize={1} cellColor="#3a3f47" sectionColor="#59606b" fadeDistance={30} position={[0, -0.001, 0]} />
-        {items.map(i => <mesh key={i.id} ref={i.id === selected ? setMesh : undefined} geometry={geometry[i.kind]}
+        {items.map(i => <mesh key={i.id} ref={i.id === selected ? setMesh : undefined} geometry={geometryOf(i)} castShadow receiveShadow
           position={i.position} rotation={rad(i.rotation)} scale={i.scale}
           onClick={e => { e.stopPropagation(); if (e.delta < 8) setSelected(i.id); }}>
-          <meshStandardMaterial color={i.color} side={THREE.DoubleSide} emissive={i.id === selected ? "#7a4a00" : "#000000"} />
+          <meshStandardMaterial {...materialProps(i)} emissive={i.id === selected ? "#7a4a00" : "#000000"} />
         </mesh>)}
         {item && mesh && <TransformControls object={mesh} mode={mode} size={1.3}
           translationSnap={snap ? 0.25 : null} rotationSnap={snap ? Math.PI / 12 : null} scaleSnap={snap ? 0.25 : null}
@@ -119,7 +117,7 @@ export default function Editor({ onAI }: { onAI: () => void }) {
           <button onClick={() => setSelected(null)}>تم</button>
         </div>
       </> : <div className="row">
-        {(Object.keys(NAMES) as Kind[]).map(k => <button key={k} onClick={() => add(create(k, items.length + 1))}>{NAMES[k]}</button>)}
+        {(["box", "sphere", "cylinder", "cone", "torus", "plane"] as Kind[]).map(k => <button key={k} onClick={() => add(create(k, items.length + 1))}>{NAMES[k]}</button>)}
       </div>}
     </footer>
   </div>;
