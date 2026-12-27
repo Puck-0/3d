@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { mergeGeometries, toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Item } from "./doc";
 
 const cache = new Map<string, THREE.BufferGeometry>();
@@ -23,6 +23,18 @@ function tube(path: number[][], r0: number, r1: number) {
   return mergeGeometries([g, cap(0, r0), cap(1, r1)])!;
 }
 
+// Side profile pushed to a width, with rounded edges; taper narrows the top (car bodies, roofs).
+function extrude(points: number[][], width: number, bevel: number, taper: number) {
+  const shape = new THREE.Shape(points.map(p => new THREE.Vector2(p[0], p[1])));
+  const depth = Math.max(0.01, width - 2 * bevel);
+  const g = new THREE.ExtrudeGeometry(shape, { depth, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 6 });
+  g.translate(0, 0, -depth / 2);
+  g.computeBoundingBox();
+  const { min, max } = g.boundingBox!, pos = g.getAttribute("position");
+  for (let i = 0; i < pos.count; i++) pos.setZ(i, pos.getZ(i) * (1 - taper * (pos.getY(i) - min.y) / (max.y - min.y || 1)));
+  return toCreasedNormals(g, Math.PI / 5);
+}
+
 function build({ kind, params: p }: Item): THREE.BufferGeometry {
   switch (kind) {
     case "box": return new THREE.BoxGeometry(1, 1, 1);
@@ -32,6 +44,7 @@ function build({ kind, params: p }: Item): THREE.BufferGeometry {
     case "plane": return new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     case "torus": return new THREE.TorusGeometry((p?.[0] as number) ?? 0.35, (p?.[1] as number) ?? 0.15, 24, 72);
     case "rbox": { const [w, h, d, r] = p as number[]; return new RoundedBoxGeometry(w, h, d, 4, Math.min(r, w / 2, h / 2, d / 2)); }
+    case "extrude": { const [pts, w, b, t] = p as [number[][], number, number, number]; return extrude(pts, w, b, t); }
     case "lathe": return new THREE.LatheGeometry((p as number[][]).map(q => new THREE.Vector2(q[0], q[1])), 64);
     case "tube": { const [path, r0, r1] = p as [number[][], number, number]; return tube(path, r0, r1); }
   }
@@ -44,4 +57,4 @@ export function geometryOf(item: Item) {
   return g;
 }
 
-export const materialProps = (i: Item) => ({ color: i.color, metalness: i.metalness ?? 0, roughness: i.roughness ?? 0.65, side: THREE.DoubleSide });
+export const materialProps = (i: Item) => ({ color: i.color, metalness: i.metalness ?? 0, roughness: i.roughness ?? 0.65, side: THREE.DoubleSide, clearcoat: i.clearcoat ?? 0, clearcoatRoughness: 0.04, opacity: i.opacity ?? 1, transparent: (i.opacity ?? 1) < 1 });

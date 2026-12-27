@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Canvas } from "@react-three/fiber";
+import { Canvas, useThree } from "@react-three/fiber";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { Grid, OrbitControls, TransformControls } from "@react-three/drei";
 import * as THREE from "three";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
@@ -22,7 +23,7 @@ function load(): { h: History; error: string } {
 async function exportGLB(items: Item[]) {
   const scene = new THREE.Scene();
   for (const i of items) {
-    const m = new THREE.Mesh(geometryOf(i), new THREE.MeshStandardMaterial(materialProps(i)));
+    const m = new THREE.Mesh(geometryOf(i), new THREE.MeshPhysicalMaterial(materialProps(i)));
     m.name = i.name; m.position.set(...i.position); m.rotation.set(...rad(i.rotation)); m.scale.set(...i.scale);
     scene.add(m);
   }
@@ -32,6 +33,17 @@ async function exportGLB(items: Item[]) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(file); a.download = file.name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// Studio reflections generated on the device (works offline).
+function Reflections() {
+  const { gl, scene } = useThree();
+  useEffect(() => {
+    const gen = new THREE.PMREMGenerator(gl), env = gen.fromScene(new RoomEnvironment(), 0.04);
+    scene.environment = env.texture;
+    return () => { scene.environment = null; env.dispose(); gen.dispose(); };
+  }, [gl, scene]);
+  return null;
 }
 
 // Commits on blur or Enter, so typing "-" or "1." is not overwritten.
@@ -79,6 +91,7 @@ export default function Editor({ onAI }: { onAI: () => void }) {
     {coding && <CodePanel onClose={() => setCoding(false)} onDone={parts => { save([...items, ...parts]); setSelected(null); setCoding(false); }} />}
     <main>
       <Canvas shadows camera={{ position: [4, 3, 5], fov: 45 }} onPointerMissed={() => { if (!dragging.current) setSelected(null); }}>
+        <Reflections />
         <color attach="background" args={["#23262b"]} />
         <hemisphereLight args={["#ffffff", "#333844", 1.6]} />
         <directionalLight position={[5, 8, 3]} intensity={1.8} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0005} />
@@ -87,7 +100,7 @@ export default function Editor({ onAI }: { onAI: () => void }) {
         {items.map(i => <mesh key={i.id} ref={i.id === selected ? setMesh : undefined} geometry={geometryOf(i)} castShadow receiveShadow
           position={i.position} rotation={rad(i.rotation)} scale={i.scale}
           onClick={e => { e.stopPropagation(); if (e.delta < 8) setSelected(i.id); }}>
-          <meshStandardMaterial {...materialProps(i)} emissive={i.id === selected ? "#7a4a00" : "#000000"} />
+          <meshPhysicalMaterial {...materialProps(i)} emissive={i.id === selected ? "#7a4a00" : "#000000"} />
         </mesh>)}
         {item && mesh && <TransformControls object={mesh} mode={mode} size={1.3}
           translationSnap={snap ? 0.25 : null} rotationSnap={snap ? Math.PI / 12 : null} scaleSnap={snap ? 0.25 : null}

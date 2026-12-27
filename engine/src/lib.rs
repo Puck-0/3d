@@ -52,6 +52,15 @@ pub fn run(code: &str) -> String {
         push(&p, json!({"kind": "lathe", "position": nums(&at), "scale": [1, 1, 1], "params": nums(&profile)}))
     });
     let p = parts.clone();
+    e.register_fn("extrude", move |at: Array, profile: Array, width: Dynamic, bevel: Dynamic, taper: Dynamic| {
+        push(&p, json!({"kind": "extrude", "position": nums(&at), "scale": [1, 1, 1], "params": [nums(&profile), num(&width), num(&bevel), num(&taper)]}))
+    });
+    let p = parts.clone();
+    e.register_fn("finish", move |id: i64, clearcoat: Dynamic, opacity: Dynamic| {
+        set(&p, id, "clearcoat", json!(num(&clearcoat)));
+        set(&p, id, "opacity", json!(num(&opacity)));
+    });
+    let p = parts.clone();
     e.register_fn("tube", move |path: Array, r0: Dynamic, r1: Dynamic| {
         push(&p, json!({"kind": "tube", "position": [0, 0, 0], "scale": [1, 1, 1], "params": [nums(&path), num(&r0), num(&r1)]}))
     });

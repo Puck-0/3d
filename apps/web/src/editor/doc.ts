@@ -1,11 +1,11 @@
 // Scene document: the single source of truth. Rendering and export are built from it.
-export type Kind = "box" | "sphere" | "cylinder" | "cone" | "torus" | "plane" | "rbox" | "lathe" | "tube";
+export type Kind = "box" | "sphere" | "cylinder" | "cone" | "torus" | "plane" | "rbox" | "lathe" | "tube" | "extrude";
 export type Vec = [number, number, number];
-export type Item = { id: string; kind: Kind; name: string; position: Vec; rotation: Vec; scale: Vec; color: string; params?: unknown[]; metalness?: number; roughness?: number };
+export type Item = { id: string; kind: Kind; name: string; position: Vec; rotation: Vec; scale: Vec; color: string; params?: unknown[]; metalness?: number; roughness?: number; clearcoat?: number; opacity?: number };
 export type Doc = { version: 1; items: Item[] };
 export type History = { past: Doc[]; doc: Doc; future: Doc[] };
 
-export const NAMES: Record<Kind, string> = { box: "مكعب", sphere: "كرة", cylinder: "أسطوانة", cone: "مخروط", torus: "حلقة", plane: "سطح", rbox: "صندوق ناعم", lathe: "خراطة", tube: "أنبوب" };
+export const NAMES: Record<Kind, string> = { box: "مكعب", sphere: "كرة", cylinder: "أسطوانة", cone: "مخروط", torus: "حلقة", plane: "سطح", rbox: "صندوق ناعم", lathe: "خراطة", tube: "أنبوب", extrude: "بثق" };
 export const empty = (): History => ({ past: [], doc: { version: 1, items: [] }, future: [] });
 export const commit = (h: History, items: Item[]): History => ({ past: [...h.past, h.doc].slice(-100), doc: { version: 1, items }, future: [] });
 export const undo = (h: History): History => h.past.length ? { past: h.past.slice(0, -1), doc: h.past[h.past.length - 1], future: [h.doc, ...h.future] } : h;
