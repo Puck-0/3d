@@ -1,3 +1,4 @@
+import { retarget } from "./retarget";
 import { EditTools } from "./EditTools";
 import { load, KEY } from "./storage";
 import { ScenePanel } from "./ScenePanel";
@@ -17,6 +18,9 @@ import CodePanel from "../code/CodePanel";
 import { Studio, Capture, LOOKS, type Look, type Shooter } from "./studio";
 import { exportModel, sceneOf, saveFile, type Format } from "./export";
 
+const WORKSPACES = ["Modeling", "Geometry", "Materials", "Studio", "Code", "From Photos"] as const;
+type Workspace = typeof WORKSPACES[number];
+const MATERIAL = [["metalness", 0, 1], ["roughness", 0.65, 1], ["clearcoat", 0, 1], ["opacity", 1, 1], ["glow", 0, 4]] as const;
 const round = (n: number) => Math.round(n * 1000) / 1000;
 type Mode = "translate" | "rotate" | "scale";
 const MODES: [Mode, string, "position" | "rotation" | "scale"][] = [["translate", "Move", "position"], ["rotate", "Rotate", "rotation"], ["scale", "Scale", "scale"]];
@@ -46,7 +50,9 @@ export default function Editor({ onAI }: { onAI: () => void }) {
   const [face, setFace] = useState<{ at: Vec; normal: Vec } | null>(null);
   const [preview, setPreview] = useState<Partial<Item> | null>(null);
   const [edgeMode, setEdgeMode] = useState(false);
-  useEffect(() => { setFace(null); }, [selected, faceMode, edgeMode, h.doc]);
+  const [ws, setWs] = useState<Workspace>("Modeling");
+  const keepPick = useRef(false);
+  useEffect(() => { if (keepPick.current) keepPick.current = false; else setFace(null); }, [selected, faceMode, edgeMode, h.doc]);
   const [outline, setOutline] = useState(false);
   const shooter = useRef<Shooter | null>(null);
   const dragging = useRef(false);
@@ -84,22 +90,36 @@ export default function Editor({ onAI }: { onAI: () => void }) {
     const box = new THREE.Box3().setFromObject(found!);
     return box.isEmpty() ? found!.getWorldPosition(new THREE.Vector3()) : box.getCenter(new THREE.Vector3());
   };
+  const go = (w: Workspace) => {
+    if (w === "Code") return setCoding(true);
+    if (w === "From Photos") return onAI();
+    setWs(w);
+    if (w !== "Geometry") { setFaceMode(false); setEdgeMode(false); setPreview(null); }
+    setViewing(w === "Studio");
+    if (w === "Studio") setLook(l => (l === "edit" ? "dark" : l));
+    else if (ws === "Studio") setLook("edit");
+  };
   return <div className="ed" dir="ltr">
     <header>
+      <details className="menu" onClick={e => { if ((e.target as HTMLElement).closest("button")) e.currentTarget.open = false; }}>
+        <summary>Menu</summary>
+        <div>
+          <button onClick={() => saveFile(new Blob([JSON.stringify(h.doc)]), "project.json", "application/json").catch(fail("Save failed"))}>Save</button>
+          <label role="button">Open<input type="file" accept=".json,application/json" hidden onChange={e => { open(e.target.files?.[0]); e.target.value = ""; }} /></label>
+          <button onClick={() => picture("photo")} disabled={!items.length}>Photo</button>
+          <button onClick={() => picture("review")} disabled={!items.length}>4 views</button>
+          {(["glb", "obj", "stl"] as Format[]).map(f => <button key={f} disabled={!items.length} onClick={() => exportModel(items, f).catch(fail("Export failed"))}>{f.toUpperCase()}</button>)}
+        </div>
+      </details>
+      <span className="grow" />
       <button onClick={() => change(undo)} disabled={!h.past.length}>Undo</button>
       <button onClick={() => change(redo)} disabled={!h.future.length}>Redo</button>
-      <button onClick={() => setCoding(true)}>Code</button>
-      <button aria-pressed={outline} onClick={() => setOutline(!outline)}>Scene</button>
-      <button aria-pressed={viewing} onClick={() => setViewing(!viewing)}>View</button>
-      <button onClick={() => saveFile(new Blob([JSON.stringify(h.doc)]), "project.json", "application/json").catch(fail("Save failed"))}>Save</button>
-      <label role="button">Open<input type="file" accept=".json,application/json" hidden onChange={e => { open(e.target.files?.[0]); e.target.value = ""; }} /></label>
-      <button onClick={() => setLook(l => l === "edit" ? "dark" : l === "dark" ? "light" : "edit")}>{LOOKS[look].name}</button>
       <button onClick={() => shooter.current?.frame()} disabled={!items.length}>Fit</button>
-      <button onClick={() => picture("photo")} disabled={!items.length}>Photo</button>
-      <button onClick={() => picture("review")} disabled={!items.length}>4 views</button>
-      {(["glb", "obj", "stl"] as Format[]).map(f => <button key={f} disabled={!items.length} onClick={() => exportModel(items, f).catch(fail("Export failed"))}>{f.toUpperCase()}</button>)}
-      <button onClick={onAI}>From photos</button>
+      <button aria-pressed={outline} onClick={() => setOutline(!outline)}>Scene</button>
     </header>
+    <nav className="tabs" aria-label="Workspace">
+      {WORKSPACES.map(w => <button key={w} aria-current={ws === w ? "page" : undefined} onClick={() => go(w)}>{w}</button>)}
+    </nav>
     {error && <p role="alert">{error}</p>}
     {coding && <CodePanel onClose={() => setCoding(false)} onDone={(parts, replace) => {
       save(replace ? parts : [...items, ...parts]); setSelected(null); setCoding(false); setFit(n => n + 1);
@@ -112,7 +132,11 @@ export default function Editor({ onAI }: { onAI: () => void }) {
         <Capture api={shooter} />
         {look === "edit" && <group userData={{ helper: true }}><Grid infiniteGrid cellSize={0.25} sectionSize={1} cellColor="#3a3f47" sectionColor="#59606b" fadeDistance={30} position={[0, -0.001, 0]} /></group>}
         <group name="model">
-        <Parts items={preview ? items.map(i => i.id === selected ? { ...i, ...preview } : i) : items} selected={selected} setObject={setMesh} onSelect={setSelected} face={preview || (faceMode ? item?.draft?.face : item?.draft?.bevel) ? null : face} edit={faceMode ? "face" : edgeMode ? "edge" : null} onFace={faceMode || edgeMode ? (at, normal) => setFace({ at, normal }) : undefined} />
+        <Parts items={preview ? items.map(i => i.id === selected ? { ...i, ...preview } : i) : items} selected={selected} setObject={setMesh} onSelect={setSelected} face={preview || (faceMode ? item?.draft?.face : item?.draft?.bevel) ? null : face} edit={faceMode ? "face" : edgeMode ? "edge" : null} onFace={faceMode || edgeMode ? (at, normal) => {
+          const bake = item && !preview ? retarget(item, faceMode ? "face" : "edge", geometryOf(item), at, normal) : null;
+          if (bake) { keepPick.current = true; patch(bake); }
+          setFace({ at, normal });
+        } : undefined} />
         </group>
         {item && shown.includes(item) && !item.locked && !faceMode && !edgeMode && mesh && <TransformControls object={mesh} mode={mode} size={1.3}
           translationSnap={snap ? 0.25 : null} rotationSnap={snap ? Math.PI / 12 : null} scaleSnap={snap ? 0.25 : null}
@@ -129,7 +153,12 @@ export default function Editor({ onAI }: { onAI: () => void }) {
     {outline && <ScenePanel items={items} selected={selected} onSelect={setSelected} set={set} save={save} fail={fail} setError={setError} />}
     {viewing && <ViewPanel doc={h.doc} api={cams} onChange={p => change(x => settings(x, p))} />}
     <footer>
-      {item?.locked ? <div className="row">{item.name} is locked</div> : item ? <>
+      {ws === "Studio" ? <div className="row">
+        {(Object.keys(LOOKS) as Look[]).map(l => <button key={l} aria-pressed={look === l} onClick={() => setLook(l)}>{LOOKS[l].name}</button>)}
+        <button disabled={!items.length} onClick={() => picture("photo")}>Snapshot</button>
+        <button disabled={!items.length} onClick={() => picture("review")}>Four views</button>
+      </div> : item?.locked ? <div className="row">{item.name} is locked</div> : item ? <>
+        {ws === "Modeling" && <>
         <div className="row">
           {MODES.map(([m, label]) => <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)}>{label}</button>)}
           <button aria-pressed={snap} onClick={() => setSnap(!snap)}>Snap</button>
@@ -138,6 +167,8 @@ export default function Editor({ onAI }: { onAI: () => void }) {
           {(["X", "Y", "Z"] as const).map((axis, k) => <label key={item.id + field + axis}>{axis}
             <Num value={item[field][k]} onSet={n => { const v = [...item[field]] as Vec; v[k] = n; if (pivot && item.kind === "group" && field === "position") save(movePivot(items, item.id, v)); else patch({ [field]: v }); }} /></label>)}
         </div>
+        </>}
+        {ws === "Geometry" && <>
         {item.kind !== "group" && <div className="row">
           {(["twist", "taper", "bend"] as const).map(k => <label key={item.id + k}>{k}
             <Num value={item.deform?.[k] ?? 0} onSet={n => patch({ deform: { ...NO_DEFORM, ...item.deform, [k]: n } })} /></label>)}
@@ -150,8 +181,15 @@ export default function Editor({ onAI }: { onAI: () => void }) {
         </div>}
         {(faceMode || edgeMode) && item.kind !== "group" && <EditTools key={item.id + faceMode} item={item} edit={faceMode ? "face" : "edge"} pick={face} preview={setPreview} save={patch} />}
         {item.kind !== "group" && <Modifiers item={item} triangles={(geometryOf(item).index?.count ?? geometryOf(item).getAttribute("position").count) / 3} patch={patch} fail={setError} Num={Num} />}
+        </>}
+        {ws === "Materials" && item.kind !== "group" && <div className="material">
+          <label>Color<input type="color" value={item.color} onChange={e => patch({ color: e.target.value })} /></label>
+          {MATERIAL.map(([k, initial, max]) => <label key={item.id + k + (item[k] ?? initial)}>{k[0].toUpperCase() + k.slice(1)}
+            <input type="range" min={0} max={max} step={0.01} defaultValue={item[k] ?? initial}
+              onPointerUp={e => patch({ [k]: Number(e.currentTarget.value) })} onKeyUp={e => patch({ [k]: Number(e.currentTarget.value) })} />
+            <output>{round(item[k] ?? initial)}</output></label>)}
+        </div>}
         <div className="row">
-          <input type="color" aria-label="Color" value={item.color} onChange={e => patch({ color: e.target.value })} />
           <button onClick={() => { let n = 0; const copy = duplicate(items, item.id, () => create(item.kind, items.length + n++).id); save([...items, ...copy]); setSelected(copy.find(c => !copy.some(p => p.id === c.parent))!.id); }}>Duplicate</button>
           <button onClick={() => { try { const g = create("group", items.length + 1); save(wrap(items, item.id, g, centre(item.id))); setSelected(g.id); } catch (e) { fail("Group failed")(e as Error); } }}>Group</button>
           {item.kind === "group" && <>

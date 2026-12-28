@@ -23,6 +23,8 @@ Script runs (car example, NURBS), groups, Open of the demo scene.
 ## Not confirmed
 Save/export share sheet, face/edge highlight, sliders, drafts, curve functions.
 
+- Tapping another face or edge applies the pending draft (`retarget.ts`). Not confirmed on the phone.
+
 ## Missing
 - Vertex mode (agreed idea: show points, select one, drag with arrows, saved with undo).
 - Drag faces by finger, multi-selection, bevel of adjacent corners.
@@ -32,3 +34,12 @@ Save/export share sheet, face/edge highlight, sliders, drafts, curve functions.
 
 ## Next
 1. Fix whatever the phone test shows. 2. Vertex mode. Phase 03 has not been sent in detail yet.
+
+## إعادة تصميم الواجهة (2026-12-28): المرحلة 1
+المرجع: MASTER PROMPT — 3D Studio Interface Redesign (26 قسمًا، 8 مراحل).
+
+**أُنجز:** ألوان رمادية وزرقاء، شريط علوي بقائمة، تبويبات أوضاع العمل، شريط سفلي يتغير حسب الوضع، ومنزلقات للمواد. التعديل في `apps/web/src/editor/Editor.tsx` و`editor.css`.
+
+**التحقق:** البناء ناجح، و68 اختبارًا من 69 ناجحة. الفاشل (`builds a NURBS shell…`) يفشل في النسخة الأصلية أيضًا. لم تُختبر الواجهة بصريًا.
+
+**المتبقي:** شجرة المشهد الهرمية مع البحث، المفتش السياقي، أيقونات الأدوات، الحقول الرقمية بالسحب، خامات المواد الجاهزة، New Project، وضع الكود المقسوم، إعادة تصميم From Photos، القائمة الدائرية، تخطيط الحاسوب واللوحي.

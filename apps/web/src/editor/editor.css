@@ -1,19 +1,35 @@
-.ed{height:100%;display:flex;flex-direction:column;background:#1a1c20;color:#eef0f3;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.ed{height:100%;display:flex;flex-direction:column;background:#14161b;color:#e8ecf3;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 .ed main{flex:1;min-height:0;touch-action:none}
 .ed header,.ed .row{display:flex;gap:6px;padding:6px;overflow-x:auto}
-.ed button{flex:1 0 auto;min-height:44px;padding:0 12px;border-radius:8px;background:#2c3037;white-space:nowrap}
-.ed button[aria-pressed=true]{background:#f0a328;color:#17130a}
+.ed button{flex:1 0 auto;min-height:44px;padding:0 12px;border-radius:6px;background:#292d36;white-space:nowrap}
+.ed button[aria-pressed=true]{background:#398bff;color:#08111f}
 .ed button:disabled{opacity:.35}
 .ed label{display:flex;flex:1;align-items:center;gap:4px;min-width:0}
-.ed label input{width:100%;min-width:0;min-height:44px;background:#101215;border-radius:6px;text-align:center}
+.ed label input{width:100%;min-width:0;min-height:44px;background:#1b1e25;border-radius:6px;text-align:center}
 .ed input[type=color]{width:52px;height:44px;flex:none;background:none}
 .ed p{padding:6px 10px;color:#ffb4a8}
-.ed .code{position:fixed;inset:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);z-index:10;display:flex;flex-direction:column;background:#1a1c20}
-.ed .code textarea{flex:1;min-height:0;margin:0 6px;padding:8px;background:#101215;border-radius:8px;font:13px/1.6 monospace}
-.ed .code .row input{flex:1;min-width:0;padding:0 8px;background:#101215;border-radius:8px}
-.ed label[role=button]{flex:1 0 auto;justify-content:center;min-height:44px;padding:0 12px;border-radius:8px;background:#2c3037;white-space:nowrap}
-.ed .outline .row{flex-wrap:wrap;overflow:visible;border-bottom:1px solid #3a3f47}
-.ed .outline input{flex:1 0 100%;min-height:40px;padding:0 10px;background:#101215;border-radius:8px}
+.ed .code{position:fixed;inset:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);z-index:10;display:flex;flex-direction:column;background:#14161b}
+.ed .code textarea{flex:1;min-height:0;margin:0 6px;padding:8px;background:#1b1e25;border-radius:6px;font:13px/1.6 monospace}
+.ed .code .row input{flex:1;min-width:0;padding:0 8px;background:#1b1e25;border-radius:6px}
+.ed label[role=button]{flex:1 0 auto;justify-content:center;min-height:44px;padding:0 12px;border-radius:6px;background:#292d36;white-space:nowrap}
+.ed .outline .row{flex-wrap:wrap;overflow:visible;border-bottom:1px solid #363b46}
+.ed .outline input{flex:1 0 100%;min-height:40px;padding:0 10px;background:#1b1e25;border-radius:6px}
 .ed .outline select{flex:1;min-width:0;min-height:44px}
 .ed footer{max-height:45vh;overflow-y:auto}
-.ed .row select{min-height:44px;padding:0 8px;background:#2c3037;border-radius:8px}
+.ed .row select{min-height:44px;padding:0 8px;background:#292d36;border-radius:6px}
+.ed header,.ed .tabs,.ed footer{background:#20232b;border-color:#363b46}
+.ed header{border-bottom:1px solid #363b46;overflow:visible}
+.ed header button,.ed summary{flex:none;min-height:40px}
+.ed .grow{flex:1}
+.ed .menu{position:relative}
+.ed summary{display:flex;align-items:center;padding:0 12px;border-radius:6px;background:#292d36;cursor:pointer;list-style:none}
+.ed .menu>div{position:absolute;top:46px;left:0;z-index:20;display:grid;gap:4px;width:180px;max-height:60vh;overflow-y:auto;padding:6px;background:#292d36;border:1px solid #363b46;border-radius:6px}
+.ed .menu>div button,.ed .menu>div label{background:#333845}
+.ed .tabs{display:flex;flex:none;overflow-x:auto;border-bottom:1px solid #363b46}
+.ed .tabs button{flex:1 0 auto;min-height:40px;background:none;border-radius:0;color:#a0a8b7;border-bottom:2px solid transparent}
+.ed .tabs button[aria-current]{color:#e8ecf3;border-bottom-color:#398bff}
+.ed footer{border-top:1px solid #363b46}
+.ed .material{display:grid;gap:2px;padding:6px 12px}
+.ed .material label{gap:10px;min-height:40px;color:#a0a8b7}
+.ed .material label{display:grid;grid-template-columns:84px 1fr 40px}
+.ed .material input[type=range]{width:100%;accent-color:#398bff}
