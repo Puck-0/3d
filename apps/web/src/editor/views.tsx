@@ -1,6 +1,6 @@
 // Saved cameras and key-light controls. Both live in the scene document.
 import { useThree } from "@react-three/fiber";
-import type { MutableRefObject } from "react";
+import { useState, type ComponentType, type MutableRefObject } from "react";
 import * as THREE from "three";
 import type { Camera, Doc, Light, Vec } from "./doc";
 
@@ -24,22 +24,32 @@ export function Cameras({ api }: { api: MutableRefObject<CameraApi | null> }) {
   return null;
 }
 
-export function ViewPanel({ doc, api, onChange, onLive }: { onLive: (l: Light | null) => void; doc: Doc; api: MutableRefObject<CameraApi | null>; onChange: (p: Partial<Doc>) => void }) {
+type Props = { doc: Doc; api: MutableRefObject<CameraApi | null>; onChange: (p: Partial<Doc>) => void; onLive: (l: Light | null) => void;
+  Num: ComponentType<{ value: number; onSet: (n: number) => void }> };
+
+export function ViewPanel({ doc, api, onChange, onLive, Num }: Props) {
   const cameras = doc.cameras ?? [];
   const light: Light = doc.light ?? { sun: 1.7, angle: 51 };
-  const keep = (key: keyof Light, n: number) => { onLive(null); if (n !== light[key]) onChange({ light: { ...light, [key]: n } }); };
-  const slider = (label: string, key: keyof Light, max: number, step: number) =>
-    <label className="row">{label}<input key={light[key]} type="range" min={0} max={max} step={step} defaultValue={light[key]}
-      onChange={e => onLive({ ...light, [key]: Number(e.target.value) })}
-      onPointerUp={e => keep(key, Number(e.currentTarget.value))} onPointerCancel={e => keep(key, Number(e.currentTarget.value))}
-      onKeyUp={e => keep(key, Number(e.currentTarget.value))} /></label>;
-  return <div style={{ padding: 8, maxHeight: "30vh", overflow: "auto" }}>
+  const [draft, setDraft] = useState<Light | null>(null);
+  const shown = draft ?? light;
+  const keep = (next: Light) => { setDraft(null); onLive(null); if (next.sun !== light.sun || next.angle !== light.angle) onChange({ light: next }); };
+  const slider = (label: string, key: keyof Light, max: number, step: number) => {
+    const end = () => { if (draft) keep(draft); };
+    return <div className="light">{label}
+      <input type="range" aria-label={label} min={0} max={max} step={step} value={shown[key]}
+        onChange={e => { const n = { ...light, [key]: Number(e.target.value) }; setDraft(n); onLive(n); }}
+        onPointerUp={end} onPointerCancel={end} onKeyUp={end} onBlur={end} />
+      <Num value={shown[key]} onSet={n => keep({ ...light, [key]: Math.min(max, Math.max(0, n)) })} />
+    </div>;
+  };
+  return <>
     {slider("Sun", "sun", 4, 0.1)}
     {slider("Angle", "angle", 360, 5)}
-    <button onClick={() => onChange({ cameras: [...cameras, { id: Date.now().toString(36), name: `Camera ${cameras.length + 1}`, ...api.current!.read() }] })}>Save camera</button>
-    {cameras.map(c => <div key={c.id} className="row">
-      <button onClick={() => api.current?.apply(c)}>{c.name}</button>
+    <div className="row"><button onClick={() => onChange({ cameras: [...cameras, { id: Date.now().toString(36), name: `Camera ${cameras.length + 1}`, ...api.current!.read() }] })}>Save current view</button></div>
+    {cameras.map(c => <div key={c.id} className="row camera">
+      <input key={c.name} aria-label="View name" defaultValue={c.name} onBlur={e => { const name = e.target.value.trim(); if (name && name !== c.name) onChange({ cameras: cameras.map(x => x.id === c.id ? { ...x, name } : x) }); else e.target.value = c.name; }} />
+      <button onClick={() => api.current?.apply(c)}>Restore</button>
       <button onClick={() => onChange({ cameras: cameras.filter(x => x.id !== c.id) })}>Delete</button>
     </div>)}
-  </div>;
+  </>;
 }

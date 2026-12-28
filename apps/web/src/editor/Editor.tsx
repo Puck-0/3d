@@ -53,7 +53,6 @@ export default function Editor({ onAI }: { onAI: () => void }) {
   const [fit, setFit] = useState(0);
   const [pivot, setPivot] = useState(false);
   const cams = useRef<CameraApi | null>(null);
-  const [viewing, setViewing] = useState(false);
   const [faceMode, setFaceMode] = useState(false);
   const [face, setFace] = useState<{ at: Vec; normal: Vec } | null>(null);
   const [preview, setPreview] = useState<Partial<Item> | null>(null);
@@ -105,7 +104,6 @@ export default function Editor({ onAI }: { onAI: () => void }) {
     if (w === "From Photos") return onAI();
     setWs(w);
     if (w !== "Geometry") { setFaceMode(false); setEdgeMode(false); setPreview(null); }
-    setViewing(w === "Studio");
     if (w === "Studio" || w === "Materials") setLook(l => (l === "edit" ? "dark" : l));
     else if (ws === "Studio" || ws === "Materials") setLook("edit");
   };
@@ -160,7 +158,7 @@ export default function Editor({ onAI }: { onAI: () => void }) {
           setFace({ at, normal });
         } : undefined} />
         </group>
-        {item && ws !== "Materials" && !selectOnly && shown.includes(item) && !item.locked && !faceMode && !edgeMode && mesh && <TransformControls object={mesh} mode={mode} size={1.3}
+        {item && ws !== "Materials" && ws !== "Studio" && !selectOnly && shown.includes(item) && !item.locked && !faceMode && !edgeMode && mesh && <TransformControls object={mesh} mode={mode} size={1.3}
           translationSnap={snap ? 0.25 : null} rotationSnap={snap ? Math.PI / 12 : null} scaleSnap={snap ? 0.25 : null}
           onMouseDown={() => { dragging.current = true; }}
           onMouseUp={() => {
@@ -177,13 +175,15 @@ export default function Editor({ onAI }: { onAI: () => void }) {
       transform={(f, v) => { if (pivot && item.kind === "group" && f === "position") save(movePivot(items, item.id, v)); else patch({ [f]: v }); }}
       parent={id => { try { save(reparent(items, item.id, id)); setError(""); } catch (e) { fail("Parent")(e as Error); } }} />}
     </div>
-    {viewing && <ViewPanel onLive={setLiveLight} doc={h.doc} api={cams} onChange={p => change(x => settings(x, p))} />}
     <footer>
-      {ws === "Studio" ? <div className="row">
+      {ws === "Studio" ? <><div className="row">
         {(Object.keys(LOOKS) as Look[]).map(l => <button key={l} aria-pressed={look === l} onClick={() => setLook(l)}>{LOOKS[l].name}</button>)}
         <button disabled={!items.length} onClick={() => picture("photo")}>Snapshot</button>
         <button disabled={!items.length} onClick={() => picture("review")}>Four views</button>
-      </div> : item?.locked ? <div className="row">{item.name} is locked</div> : item ? <>
+      </div>
+      <div className="row">{(["glb", "obj", "stl"] as Format[]).map(f => <button key={f} disabled={!items.length} onClick={() => exportModel(items, f).catch(fail("Export failed"))}>Export {f.toUpperCase()}</button>)}</div>
+      <ViewPanel Num={Num} onLive={setLiveLight} doc={h.doc} api={cams} onChange={p => change(x => settings(x, p))} />
+      </> : item?.locked ? <div className="row">{item.name} is locked</div> : item ? <>
         {ws === "Modeling" && <>
         <div className="row">
           <button aria-pressed={selectOnly} onClick={() => setSelectOnly(true)}>Select</button>
