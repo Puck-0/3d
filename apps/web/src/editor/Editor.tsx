@@ -5,6 +5,7 @@ import { ScenePanel } from "./ScenePanel";
 import { Inspector } from "./Inspector";
 import { Scrub } from "./Scrub";
 import { Box, Circle, Cone, Cylinder, Torus, Square, SlidersHorizontal } from "lucide-react";
+import { Materials } from "./Materials";
 import { Parts } from "./Parts";
 import { useEffect, useRef, useState } from "react";
 import { Canvas } from "@react-three/fiber";
@@ -23,7 +24,6 @@ import { exportModel, sceneOf, saveFile, type Format } from "./export";
 
 const WORKSPACES = ["Modeling", "Geometry", "Materials", "Studio", "Code", "From Photos"] as const;
 type Workspace = typeof WORKSPACES[number];
-const MATERIAL = [["metalness", 0, 1], ["roughness", 0.65, 1], ["clearcoat", 0, 1], ["opacity", 1, 1], ["glow", 0, 4]] as const;
 const SHAPES = { box: Box, sphere: Circle, cylinder: Cylinder, cone: Cone, torus: Torus, plane: Square };
 const STEPS = { position: 0.05, rotation: 1, scale: 0.05 };
 const PRECISION = { Fine: 0.2, Normal: 1, Coarse: 5 };
@@ -105,8 +105,8 @@ export default function Editor({ onAI }: { onAI: () => void }) {
     setWs(w);
     if (w !== "Geometry") { setFaceMode(false); setEdgeMode(false); setPreview(null); }
     setViewing(w === "Studio");
-    if (w === "Studio") setLook(l => (l === "edit" ? "dark" : l));
-    else if (ws === "Studio") setLook("edit");
+    if (w === "Studio" || w === "Materials") setLook(l => (l === "edit" ? "dark" : l));
+    else if (ws === "Studio" || ws === "Materials") setLook("edit");
   };
   const actions = item && !item.locked && <>
           <button onClick={() => { let n = 0; const copy = duplicate(items, item.id, () => create(item.kind, items.length + n++).id); save([...items, ...copy]); setSelected(copy.find(c => !copy.some(p => p.id === c.parent))!.id); }}>Duplicate</button>
@@ -159,7 +159,7 @@ export default function Editor({ onAI }: { onAI: () => void }) {
           setFace({ at, normal });
         } : undefined} />
         </group>
-        {item && !selectOnly && shown.includes(item) && !item.locked && !faceMode && !edgeMode && mesh && <TransformControls object={mesh} mode={mode} size={1.3}
+        {item && ws !== "Materials" && !selectOnly && shown.includes(item) && !item.locked && !faceMode && !edgeMode && mesh && <TransformControls object={mesh} mode={mode} size={1.3}
           translationSnap={snap ? 0.25 : null} rotationSnap={snap ? Math.PI / 12 : null} scaleSnap={snap ? 0.25 : null}
           onMouseDown={() => { dragging.current = true; }}
           onMouseUp={() => {
@@ -215,18 +215,12 @@ export default function Editor({ onAI }: { onAI: () => void }) {
         {(faceMode || edgeMode) && item.kind !== "group" && <EditTools key={item.id + faceMode} item={item} edit={faceMode ? "face" : "edge"} pick={face} preview={setPreview} save={patch} />}
         {item.kind !== "group" && <Modifiers item={item} triangles={(geometryOf(item).index?.count ?? geometryOf(item).getAttribute("position").count) / 3} patch={patch} fail={setError} Num={Num} />}
         </>}
-        {ws === "Materials" && item.kind !== "group" && <div className="material">
-          <label>Color<input type="color" value={item.color} onChange={e => patch({ color: e.target.value })} /></label>
-          {MATERIAL.map(([k, initial, max]) => <label key={item.id + k + (item[k] ?? initial)}>{k[0].toUpperCase() + k.slice(1)}
-            <input type="range" min={0} max={max} step={0.01} defaultValue={item[k] ?? initial}
-              onPointerUp={e => patch({ [k]: Number(e.currentTarget.value) })} onKeyUp={e => patch({ [k]: Number(e.currentTarget.value) })} />
-            <output>{round(item[k] ?? initial)}</output></label>)}
-        </div>}
+        {ws === "Materials" && (item.kind === "group" ? <div className="row">Select a single shape to edit its material.</div> : <Materials key={item.id} item={item} preview={setPreview} patch={patch} />)}
         <div className="row">
           {actions}
           <button onClick={() => setSelected(null)}>Done</button>
         </div>
-      </> : <>{ws === "Geometry" && <p className="hint">Add or select a shape to edit its faces and edges.</p>}<div className="row">
+      </> : <>{ws === "Materials" && <p className="hint">Add or select a shape to edit its material.</p>}{ws === "Geometry" && <p className="hint">Add or select a shape to edit its faces and edges.</p>}<div className="row">
         {(["box", "sphere", "cylinder", "cone", "torus", "plane"] as Kind[]).map(k => <button key={k} onClick={() => add(create(k, items.length + 1))} className="shape">{(() => { const Icon = SHAPES[k as keyof typeof SHAPES]; return <Icon size={20} />; })()}{NAMES[k]}</button>)}
       </div></>}
     </footer>
