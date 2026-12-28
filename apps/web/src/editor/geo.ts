@@ -98,7 +98,7 @@ function create(node: Node): THREE.BufferGeometry {
 }
 
 // These already carry correct normals; everything else is shaded here.
-const READY = new Set(["box", "sphere", "cylinder", "cone", "plane", "torus", "rbox", "extrude", "loft"]);
+const READY = new Set(["box", "sphere", "cylinder", "cone", "plane", "torus", "rbox", "extrude", "loft", "nurbs"]);
 
 export function geometryOf(item: Item) {
   const key = item.kind + JSON.stringify(item.params ?? "");

@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { MeshBVH } from "three-mesh-bvh";
 import Module, { type ManifoldToplevel, type Manifold } from "manifold-3d";
+import { nurbsMesh } from "../geometry/nurbs";
 
 let wasm: ManifoldToplevel | undefined;
 export async function initKernel(wasmUrl?: string) {
@@ -358,10 +359,22 @@ function drape(target: Node, path: P[], radius: number, build: Build) {
   return tube(distinct.map(p => p.toArray()), radius, radius, 8, 2, 2); // thin line: few triangles are enough
 }
 
+/** A NURBS surface or shell; it brings its own exact normals and UVs. */
+function nurbs(points: number[][][], degreeU: number, degreeV: number, thickness: number) {
+  const m = nurbsMesh(points, degreeU, degreeV, thickness);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(m.positions, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(m.normals, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(m.uvs, 2));
+  g.setIndex(m.index);
+  return g;
+}
+
 /** Operation and free-form kinds. Returns undefined for the basic shapes. */
 export function buildAdvanced({ kind, params: p }: Node, build: Build): THREE.BufferGeometry | undefined {
   const a = p as any[];
   switch (kind) {
+    case "nurbs": return nurbs(a[0], a[1], a[2], a[3]);
     case "skin": return skin(a[0]);
     case "prism": return prism(a[0], a[1], a[2], a[3]);
     case "sweep": return sweep(a[0], a[1], a[2]);

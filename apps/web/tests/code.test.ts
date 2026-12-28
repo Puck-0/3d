@@ -53,6 +53,13 @@ describe("code generation", () => {
       mirror(cube([0,0,2, 1,1,1]));`);
     for (const i of items) expect(volume(i), i.kind).toBeGreaterThan(0);
   });
+  it("builds a NURBS shell from a script and cuts it", async () => {
+    const rows = "[[[0,0,0],[0,0,1]], [[1,0.3,0],[1,0.3,1]], [[2,0,0],[2,0,1]]]";
+    const [whole] = await run(`nurbs(${rows}, 2, 1, 0.05);`);
+    const [cut] = await run(`let s = nurbs(${rows}, 2, 1, 0.05); cut(s, cylinder([1,0,0.5, 0.2,2]));`);
+    expect(volume(cut)).toBeGreaterThan(0);
+    expect(volume(cut)).toBeLessThan(volume(whole));
+  });
   it("draws a line on a surface and repeats parts", async () => {
     const items = await run(`let a = sphere([0,0,0, 1]); drape(a, [[1,0,0],[0,1,0]], 0.02); let b = cube([2,0,0, 0.2,0.2,0.2]); radial(b, 6, [0,0,0], "y");`);
     expect(items.map(i => i.kind)).toEqual(["sphere", "drape", "radial"]);

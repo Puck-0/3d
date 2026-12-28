@@ -22,6 +22,12 @@ jobs:
           distribution: temurin
           java-version: 21
 
+      # The committed engine.wasm may be older than the Rust sources: always rebuild (runs the Rust tests too).
+      - name: Build the script engine
+        run: |
+          rustup target add wasm32-unknown-unknown
+          sh engine/build.sh
+
       - name: Install dependencies
         working-directory: apps/web
         run: npm install --no-audit --no-fund

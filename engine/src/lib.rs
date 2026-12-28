@@ -9,9 +9,11 @@ fn num(d: &Dynamic) -> f64 { d.as_float().unwrap_or_else(|_| d.as_int().unwrap_o
 fn nums(a: &[Dynamic]) -> Vec<Value> {
     a.iter().map(|d| match d.clone().try_cast::<Array>() { Some(v) => Value::Array(nums(&v)), None => json!(num(d)) }).collect()
 }
+const MAX_PARTS: usize = 3000;
+
 fn push(p: &Parts, part: Value) -> i64 {
     let mut p = p.borrow_mut();
-    if p.len() < 3000 { p.push(part); }
+    if p.len() <= MAX_PARTS { p.push(part); }
     p.len() as i64 - 1
 }
 fn set(p: &Parts, id: i64, key: &str, v: Value) {
@@ -207,6 +209,10 @@ pub fn run(code: &str) -> String {
         push(&p, json!({"kind": "hull", "position": [0, 0, 0], "scale": [1, 1, 1], "params": [nums(&points)]}))
     });
     let p = parts.clone();
+    e.register_fn("nurbs", move |rows: Array, degree_u: i64, degree_v: i64, thickness: Dynamic| {
+        push(&p, json!({"kind": "nurbs", "position": [0, 0, 0], "scale": [1, 1, 1], "params": [nums(&rows), degree_u, degree_v, num(&thickness)]}))
+    });
+    let p = parts.clone();
     e.register_fn("subd", move |vertices: Array, faces: Array, creases: Array, levels: i64| {
         push(&p, json!({"kind": "subd", "position": [0, 0, 0], "scale": [1, 1, 1], "params": [nums(&vertices), nums(&faces), nums(&creases), levels.clamp(0, 5)]}))
     });
@@ -260,6 +266,7 @@ pub fn run(code: &str) -> String {
     });
 
     match e.run(code) {
+        Ok(()) if parts.borrow().len() > MAX_PARTS => json!({"error": format!("too many parts: the limit is {MAX_PARTS}")}),
         Ok(()) => json!({"parts": parts.borrow().iter().filter(|v| !v.is_null()).collect::<Vec<_>>()}),
         Err(err) => json!({"error": err.to_string()}),
     }
@@ -300,6 +307,17 @@ mod tests {
     #[test]
     fn a_consumed_part_is_an_error() {
         assert!(super::run("let a = cube([0,0,0,1,1,1]); let b = cube([0,0,0,1,1,1]); cut(a, b); cut(a, b);").contains("consumed"));
+    }
+    #[test]
+    fn nurbs_keeps_the_control_grid() {
+        let out = super::run("nurbs([[[0,0,0],[0,0,1]], [[1,0,0],[1,0,1,2.0]]], 3, 3, 0.01);");
+        let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(v["parts"][0]["kind"], "nurbs");
+        assert_eq!(v["parts"][0]["params"][0][1][1][3], 2.0);
+    }
+    #[test]
+    fn too_many_parts_is_an_error() {
+        assert!(super::run("for i in 0..3001 { cube([0,0,0,1,1,1]); }").contains("too many parts"));
     }
     #[test]
     fn errors_are_reported() {
