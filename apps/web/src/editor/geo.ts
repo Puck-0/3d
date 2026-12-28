@@ -1,27 +1,10 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { mergeGeometries, toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { buildAdvanced, shade, type Node } from "./kernel";
 import type { Item } from "./doc";
 
 const cache = new Map<string, THREE.BufferGeometry>();
-
-// Tube whose radius goes from r0 to r1, closed with spheres: tails, necks, limbs, horns.
-function tube(path: number[][], r0: number, r1: number) {
-  const curve = new THREE.CatmullRomCurve3(path.map(p => new THREE.Vector3(...(p as [number, number, number]))));
-  const rows = Math.min(200, path.length * 16), sides = 24;
-  const g = new THREE.TubeGeometry(curve, rows, 1, sides);
-  const pos = g.getAttribute("position"), v = new THREE.Vector3();
-  for (let i = 0; i <= rows; i++) {
-    const c = curve.getPointAt(i / rows), r = THREE.MathUtils.lerp(r0, r1, i / rows);
-    for (let j = 0; j <= sides; j++) {
-      const k = i * (sides + 1) + j;
-      v.fromBufferAttribute(pos, k).sub(c).multiplyScalar(r).add(c);
-      pos.setXYZ(k, v.x, v.y, v.z);
-    }
-  }
-  const cap = (t: number, r: number) => new THREE.SphereGeometry(r, sides, 12).translate(...curve.getPointAt(t).toArray());
-  return mergeGeometries([g, cap(0, r0), cap(1, r1)])!;
-}
 
 // Side profile pushed to a width, with rounded edges; taper narrows the top (car bodies, roofs).
 function extrude(points: number[][], width: number, bevel: number, taper: number) {
@@ -35,26 +18,102 @@ function extrude(points: number[][], width: number, bevel: number, taper: number
   return toCreasedNormals(g, Math.PI / 5);
 }
 
-function build({ kind, params: p }: Item): THREE.BufferGeometry {
-  switch (kind) {
+// Smooth skin through cross-sections [x, halfWidth, bottom, top, squareness] (in increasing x).
+// arches [x, y, radius] lift everything below a semicircle: wheel openings, tunnels, doorways.
+function loft(sections: number[][], arches: number[][]) {
+  const along = 200, around = 128, pos: number[] = [], index: number[] = [];
+  const spline = (i: number, t: number, k: number) => {
+    const at = (j: number) => sections[Math.max(0, Math.min(sections.length - 1, j))][k];
+    const a = at(i - 1), b = at(i), c = at(i + 1), d = at(i + 2);
+    return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3);
+  };
+  for (let s = 0; s <= along; s++) {
+    const u = (s / along) * (sections.length - 1), i = Math.min(sections.length - 2, Math.floor(u));
+    const [x, w, lo, hi, n] = [0, 1, 2, 3, 4].map(k => spline(i, u - i, k));
+    for (let j = 0; j < around; j++) {
+      const a = (j / around) * Math.PI * 2, c = Math.cos(a), q = Math.sin(a), e = 2 / Math.max(1.5, n);
+      let y = (lo + hi) / 2 + ((hi - lo) / 2) * Math.sign(q) * Math.abs(q) ** e;
+      // Squeeze the section above the arch (instead of clamping), so no ridges appear.
+      let floor = lo;
+      for (const [ax, ay, r] of arches) if (Math.abs(x - ax) < r) floor = Math.max(floor, ay + Math.sqrt(r * r - (x - ax) ** 2));
+      floor = Math.min(floor, hi - 0.04);
+      if (floor > lo) y = floor + ((y - lo) * (hi - floor)) / (hi - lo);
+      pos.push(x, y, Math.max(0, w) * Math.sign(c) * Math.abs(c) ** e);
+    }
+  }
+  for (let s = 0; s < along; s++) for (let j = 0; j < around; j++) {
+    const a = s * around + j, b = s * around + ((j + 1) % around);
+    index.push(a, a + around, b, b, a + around, b + around);
+  }
+  for (const [ring, flip] of [[0, false], [along, true]] as const) {
+    const first = ring * around, centre = pos.length / 3, mid = [0, 1, 2].map(k => (pos[first * 3 + k] + pos[(first + around / 2) * 3 + k]) / 2);
+    pos.push(...mid);
+    for (let j = 0; j < around; j++) {
+      const a = first + j, b = first + ((j + 1) % around);
+      index.push(centre, flip ? b : a, flip ? a : b);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return g;
+}
+
+// Operation trees repeat their children (e.g. a body used by several cuts), so each node is built once.
+const raws = new Map<string, THREE.BufferGeometry>();
+function build(node: Node): THREE.BufferGeometry {
+  const key = node.kind + JSON.stringify(node.params ?? "");
+  let g = raws.get(key);
+  if (!g) raws.set(key, (g = create(node)));
+  return g;
+}
+
+function create(node: Node): THREE.BufferGeometry {
+  const made = buildAdvanced(node, build);
+  if (made) return made;
+  const p = node.params;
+  switch (node.kind) {
     case "box": return new THREE.BoxGeometry(1, 1, 1);
     case "sphere": return new THREE.SphereGeometry(0.5, 64, 40);
     case "cylinder": return new THREE.CylinderGeometry(0.5, 0.5, 1, 64);
     case "cone": return new THREE.ConeGeometry(0.5, 1, 64);
     case "plane": return new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-    case "torus": return new THREE.TorusGeometry((p?.[0] as number) ?? 0.35, (p?.[1] as number) ?? 0.15, 24, 72);
+    case "torus": return new THREE.TorusGeometry((p?.[0] as number) ?? 0.35, (p?.[1] as number) ?? 0.15, 32, 96);
     case "rbox": { const [w, h, d, r] = p as number[]; return new RoundedBoxGeometry(w, h, d, 4, Math.min(r, w / 2, h / 2, d / 2)); }
     case "extrude": { const [pts, w, b, t] = p as [number[][], number, number, number]; return extrude(pts, w, b, t); }
-    case "lathe": return new THREE.LatheGeometry((p as number[][]).map(q => new THREE.Vector2(q[0], q[1])), 64);
-    case "tube": { const [path, r0, r1] = p as [number[][], number, number]; return tube(path, r0, r1); }
+    case "loft": return loft(p![0] as number[][], p![1] as number[][]);
+    case "lathe": {
+      // Close the profile on the axis, so the result is a solid that can be cut.
+      const pts = (p as number[][]).map(q => new THREE.Vector2(q[0], q[1]));
+      const first = pts[0], last = pts[pts.length - 1];
+      if (first.distanceTo(last) > 1e-6) {
+        if (first.x > 1e-6) pts.unshift(new THREE.Vector2(0, first.y));
+        if (last.x > 1e-6) pts.push(new THREE.Vector2(0, last.y));
+      }
+      return new THREE.LatheGeometry(pts, 96);
+    }
   }
+  throw new Error(`شكل غير معروف: ${node.kind}`);
 }
+
+// These already carry correct normals; everything else is shaded here.
+const READY = new Set(["box", "sphere", "cylinder", "cone", "plane", "torus", "rbox", "extrude", "loft"]);
 
 export function geometryOf(item: Item) {
   const key = item.kind + JSON.stringify(item.params ?? "");
   let g = cache.get(key);
-  if (!g) cache.set(key, (g = build(item)));
+  if (!g) {
+    const raw = build(item);
+    cache.set(key, (g = READY.has(item.kind) ? raw : shade(raw)));
+  }
   return g;
 }
 
-export const materialProps = (i: Item) => ({ color: i.color, metalness: i.metalness ?? 0, roughness: i.roughness ?? 0.65, side: THREE.DoubleSide, clearcoat: i.clearcoat ?? 0, clearcoatRoughness: 0.04, opacity: i.opacity ?? 1, transparent: (i.opacity ?? 1) < 1 });
+const GLASS = new Set(["glass"]);
+export const materialProps = (i: Item) => ({
+  color: i.color, metalness: i.metalness ?? 0, roughness: i.roughness ?? 0.65, side: THREE.DoubleSide,
+  clearcoat: i.clearcoat ?? 0, clearcoatRoughness: 0.035, opacity: i.opacity ?? 1, transparent: (i.opacity ?? 1) < 1,
+  emissive: i.glow ? i.color : "#000000", emissiveIntensity: i.glow ?? 0,
+  envMapIntensity: GLASS.has(i.mat ?? "") ? 2.6 : 1,
+});

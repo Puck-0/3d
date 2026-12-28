@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { Canvas, useThree } from "@react-three/fiber";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { Canvas } from "@react-three/fiber";
 import { Grid, OrbitControls, TransformControls } from "@react-three/drei";
 import * as THREE from "three";
-import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { Kind, Item, Vec, History, NAMES, empty, commit, undo, redo, create, parse } from "./doc";
 import "./editor.css";
 import { geometryOf, materialProps } from "./geo";
 import CodePanel from "../code/CodePanel";
+import { Studio, Capture, LOOKS, type Look, type Shooter } from "./studio";
+import { exportModel, saveFile, type Format } from "./export";
 
 const KEY = "studio.scene.v1";
 const rad = (v: Vec) => v.map(THREE.MathUtils.degToRad) as Vec;
@@ -18,32 +18,6 @@ const MODES: [Mode, string, "position" | "rotation" | "scale"][] = [["translate"
 function load(): { h: History; error: string } {
   try { return { h: { ...empty(), doc: parse(localStorage.getItem(KEY)) }, error: "" }; }
   catch { return { h: empty(), error: "تعذّرت قراءة المشروع المحفوظ. لن يُستبدل حتى تضيف أو تعدّل شيئًا." }; }
-}
-
-async function exportGLB(items: Item[]) {
-  const scene = new THREE.Scene();
-  for (const i of items) {
-    const m = new THREE.Mesh(geometryOf(i), new THREE.MeshPhysicalMaterial(materialProps(i)));
-    m.name = i.name; m.position.set(...i.position); m.rotation.set(...rad(i.rotation)); m.scale.set(...i.scale);
-    scene.add(m);
-  }
-  const data = (await new GLTFExporter().parseAsync(scene, { binary: true })) as ArrayBuffer;
-  const file = new File([data], "scene.glb", { type: "model/gltf-binary" });
-  if (navigator.canShare?.({ files: [file] })) return navigator.share({ files: [file] });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(file); a.download = file.name; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}
-
-// Studio reflections generated on the device (works offline).
-function Reflections() {
-  const { gl, scene } = useThree();
-  useEffect(() => {
-    const gen = new THREE.PMREMGenerator(gl), env = gen.fromScene(new RoomEnvironment(), 0.04);
-    scene.environment = env.texture;
-    return () => { scene.environment = null; env.dispose(); gen.dispose(); };
-  }, [gl, scene]);
-  return null;
 }
 
 // Commits on blur or Enter, so typing "-" or "1." is not overwritten.
@@ -62,6 +36,9 @@ export default function Editor({ onAI }: { onAI: () => void }) {
   const [snap, setSnap] = useState(true);
   const [mesh, setMesh] = useState<THREE.Mesh | null>(null);
   const [coding, setCoding] = useState(false);
+  const [look, setLook] = useState<Look>(() => (start.h.doc.items.length ? "dark" : "edit"));
+  const [fit, setFit] = useState(0);
+  const shooter = useRef<Shooter | null>(null);
   const dragging = useRef(false);
   const touched = useRef(false);
   const items = h.doc.items;
@@ -74,6 +51,14 @@ export default function Editor({ onAI }: { onAI: () => void }) {
     catch { setError("تعذّر الحفظ: مساحة التخزين ممتلئة."); }
   }, [h.doc]);
 
+  // Frame the model after it is generated (and once on load).
+  useEffect(() => {
+    const t = setTimeout(() => { if (items.length) shooter.current?.frame(); }, 120);
+    return () => clearTimeout(t);
+  }, [fit]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const fail = (what: string) => (e: Error) => { if (e.name !== "AbortError") setError(`${what}: ${e.message}`); };
+  const picture = (kind: "photo" | "review") => shooter.current?.[kind]().then(b => saveFile(b, `${kind}.png`, "image/png")).catch(fail("تعذّر التصوير"));
   const change = (f: (h: History) => History) => { touched.current = true; setH(f); };
   const save = (next: Item[]) => change(x => commit(x, next));
   const patch = (p: Partial<Item>) => save(items.map(i => i.id === selected ? { ...i, ...p } : i));
@@ -83,25 +68,31 @@ export default function Editor({ onAI }: { onAI: () => void }) {
     <header>
       <button onClick={() => change(undo)} disabled={!h.past.length}>تراجع</button>
       <button onClick={() => change(redo)} disabled={!h.future.length}>إعادة</button>
-      <button onClick={() => exportGLB(items).catch(e => e.name !== "AbortError" && setError("فشل تصدير GLB"))} disabled={!items.length}>تصدير GLB</button>
       <button onClick={() => setCoding(true)}>توليد بالكود</button>
-      <button onClick={onAI}>توليد بالذكاء</button>
+      <button onClick={() => setLook(l => l === "edit" ? "dark" : l === "dark" ? "light" : "edit")}>{LOOKS[look].name}</button>
+      <button onClick={() => shooter.current?.frame()} disabled={!items.length}>توسيط</button>
+      <button onClick={() => picture("photo")} disabled={!items.length}>صورة</button>
+      <button onClick={() => picture("review")} disabled={!items.length}>4 زوايا</button>
+      {(["glb", "obj", "stl"] as Format[]).map(f => <button key={f} disabled={!items.length} onClick={() => exportModel(items, f).catch(fail("فشل التصدير"))}>{f.toUpperCase()}</button>)}
+      <button onClick={onAI}>من الصور</button>
     </header>
     {error && <p role="alert">{error}</p>}
-    {coding && <CodePanel onClose={() => setCoding(false)} onDone={parts => { save([...items, ...parts]); setSelected(null); setCoding(false); }} />}
+    {coding && <CodePanel onClose={() => setCoding(false)} onDone={(parts, replace) => {
+      save(replace ? parts : [...items, ...parts]); setSelected(null); setCoding(false); setFit(n => n + 1);
+      setLook(l => (l === "edit" ? "dark" : l));
+    }} />}
     <main>
-      <Canvas shadows camera={{ position: [4, 3, 5], fov: 45 }} onPointerMissed={() => { if (!dragging.current) setSelected(null); }}>
-        <Reflections />
-        <color attach="background" args={["#23262b"]} />
-        <hemisphereLight args={["#ffffff", "#333844", 1.6]} />
-        <directionalLight position={[5, 8, 3]} intensity={1.8} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0005} />
-        <directionalLight position={[-6, 3, -4]} intensity={0.6} color="#9fc0ff" />
-        <Grid infiniteGrid cellSize={0.25} sectionSize={1} cellColor="#3a3f47" sectionColor="#59606b" fadeDistance={30} position={[0, -0.001, 0]} />
+      <Canvas shadows camera={{ position: [4, 3, 5], fov: 32 }} dpr={[1, 2]} onPointerMissed={() => { if (!dragging.current) setSelected(null); }}>
+        <Studio look={look} shadowKey={h.doc} />
+        <Capture api={shooter} />
+        {look === "edit" && <group userData={{ helper: true }}><Grid infiniteGrid cellSize={0.25} sectionSize={1} cellColor="#3a3f47" sectionColor="#59606b" fadeDistance={30} position={[0, -0.001, 0]} /></group>}
+        <group name="model">
         {items.map(i => <mesh key={i.id} ref={i.id === selected ? setMesh : undefined} geometry={geometryOf(i)} castShadow receiveShadow
           position={i.position} rotation={rad(i.rotation)} scale={i.scale}
           onClick={e => { e.stopPropagation(); if (e.delta < 8) setSelected(i.id); }}>
-          <meshPhysicalMaterial {...materialProps(i)} emissive={i.id === selected ? "#7a4a00" : "#000000"} />
+          <meshPhysicalMaterial {...materialProps(i)} {...(i.id === selected ? { emissive: "#7a4a00", emissiveIntensity: 1 } : {})} />
         </mesh>)}
+        </group>
         {item && mesh && <TransformControls object={mesh} mode={mode} size={1.3}
           translationSnap={snap ? 0.25 : null} rotationSnap={snap ? Math.PI / 12 : null} scaleSnap={snap ? 0.25 : null}
           onMouseDown={() => { dragging.current = true; }}
