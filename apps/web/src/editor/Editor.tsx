@@ -3,12 +3,12 @@ import { Canvas } from "@react-three/fiber";
 import { Grid, OrbitControls, TransformControls } from "@react-three/drei";
 import * as THREE from "three";
 import { Kind, Item, Vec, History, NAMES, empty, commit, undo, redo, create, parse, recover } from "./doc";
-import { childrenOf, isInside, remove, reparent, visible } from "./tree";
+import { childrenOf, isInside, remove, reparent, visible, duplicate, movePivot, world, wrap } from "./tree";
 import "./editor.css";
 import { geometryOf, materialProps } from "./geo";
 import CodePanel from "../code/CodePanel";
 import { Studio, Capture, LOOKS, type Look, type Shooter } from "./studio";
-import { exportModel, saveFile, type Format } from "./export";
+import { exportModel, sceneOf, saveFile, type Format } from "./export";
 
 const KEY = "studio.scene.v1";
 const rad = (v: Vec) => v.map(THREE.MathUtils.degToRad) as Vec;
@@ -40,10 +40,11 @@ export default function Editor({ onAI }: { onAI: () => void }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode>("translate");
   const [snap, setSnap] = useState(true);
-  const [mesh, setMesh] = useState<THREE.Mesh | null>(null);
+  const [mesh, setMesh] = useState<THREE.Object3D | null>(null);
   const [coding, setCoding] = useState(false);
   const [look, setLook] = useState<Look>(() => (start.h.doc.items.length ? "dark" : "edit"));
   const [fit, setFit] = useState(0);
+  const [pivot, setPivot] = useState(false);
   const [outline, setOutline] = useState(false);
   const shooter = useRef<Shooter | null>(null);
   const dragging = useRef(false);
@@ -74,7 +75,15 @@ export default function Editor({ onAI }: { onAI: () => void }) {
   const open = (f?: File) => f?.text().then(t => { save(parse(t).items); setSelected(null); setFit(n => n + 1); setError(""); }).catch(fail("Open failed"));
   const add = (i: Item) => { save([...items, i]); setSelected(i.id); };
 
+  // World-space centre of a part and its children.
+  const centre = (id: string) => {
+    let found: THREE.Object3D | undefined;
+    sceneOf(items.map(i => ({ ...i, hidden: false }))).traverse(o => { if (o.userData.id === id) found = o; });
+    const box = new THREE.Box3().setFromObject(found!);
+    return box.isEmpty() ? found!.getWorldPosition(new THREE.Vector3()) : box.getCenter(new THREE.Vector3());
+  };
   const draw = (parent?: string): React.ReactNode => childrenOf(items, parent).filter(i => !i.hidden).map(i =>
+    i.kind === "group" ? <group key={i.id} ref={i.id === selected ? setMesh : undefined} position={i.position} rotation={rad(i.rotation)} scale={i.scale}>{draw(i.id)}</group> :
     <mesh key={i.id} ref={i.id === selected ? setMesh : undefined} geometry={geometryOf(i)} castShadow receiveShadow
       position={i.position} rotation={rad(i.rotation)} scale={i.scale}
       onClick={e => { e.stopPropagation(); if (e.delta < 8) setSelected(i.id); }}>
@@ -115,7 +124,8 @@ export default function Editor({ onAI }: { onAI: () => void }) {
           onMouseDown={() => { dragging.current = true; }}
           onMouseUp={() => {
             const v = field === "rotation" ? mesh.rotation.toArray().slice(0, 3).map(n => THREE.MathUtils.radToDeg(n as number)) : mesh[field].toArray();
-            patch({ [field]: (v as number[]).map(round) as Vec });
+            if (pivot && item.kind === "group" && field === "position") save(movePivot(items, item.id, mesh.position.toArray() as Vec));
+            else patch({ [field]: (v as number[]).map(round) as Vec });
             setTimeout(() => { dragging.current = false; });
           }} />}
         <OrbitControls makeDefault />
@@ -141,11 +151,16 @@ export default function Editor({ onAI }: { onAI: () => void }) {
         </div>
         <div className="row" dir="ltr">
           {(["X", "Y", "Z"] as const).map((axis, k) => <label key={item.id + field + axis}>{axis}
-            <Num value={item[field][k]} onSet={n => { const v = [...item[field]] as Vec; v[k] = n; patch({ [field]: v }); }} /></label>)}
+            <Num value={item[field][k]} onSet={n => { const v = [...item[field]] as Vec; v[k] = n; if (pivot && item.kind === "group" && field === "position") save(movePivot(items, item.id, v)); else patch({ [field]: v }); }} /></label>)}
         </div>
         <div className="row">
           <input type="color" aria-label="Color" value={item.color} onChange={e => patch({ color: e.target.value })} />
-          <button onClick={() => add({ ...item, id: create(item.kind, items.length).id, name: item.name + " copy", position: [item.position[0] + 0.5, item.position[1], item.position[2]] })}>Duplicate</button>
+          <button onClick={() => { let n = 0; const copy = duplicate(items, item.id, () => create(item.kind, items.length + n++).id); save([...items, ...copy]); setSelected(copy.find(c => !copy.some(p => p.id === c.parent))!.id); }}>Duplicate</button>
+          <button onClick={() => { try { const g = create("group", items.length + 1); save(wrap(items, item.id, g, centre(item.id))); setSelected(g.id); } catch (e) { fail("Group failed")(e as Error); } }}>Group</button>
+          {item.kind === "group" && <>
+            <button aria-pressed={pivot} onClick={() => { setPivot(!pivot); setMode("translate"); }}>Move pivot</button>
+            <button onClick={() => { const p = items.find(i => i.id === item.parent); const c = centre(item.id); if (p) c.applyMatrix4(world(items, p).invert()); save(movePivot(items, item.id, c.toArray() as Vec)); }}>Center pivot</button>
+          </>}
           <button onClick={() => { try { save(remove(items, item.id)); setSelected(null); } catch (e) { fail("Delete failed")(e as Error); } }}>Delete</button>
           <button onClick={() => setSelected(null)}>Done</button>
         </div>

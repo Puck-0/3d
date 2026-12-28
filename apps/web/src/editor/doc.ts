@@ -1,13 +1,13 @@
 // Scene document: the single source of truth. Rendering and export are built from it.
 export type Kind = "box" | "sphere" | "cylinder" | "cone" | "torus" | "plane" | "rbox" | "lathe" | "tube" | "extrude" | "loft"
-  | "skin" | "prism" | "sweep" | "subd" | "hull" | "bool" | "mirror" | "radial" | "drape" | "nurbs";
+  | "skin" | "prism" | "sweep" | "subd" | "hull" | "bool" | "mirror" | "radial" | "drape" | "nurbs" | "group";
 export type Vec = [number, number, number];
 export type Item = { id: string; kind: Kind; name: string; position: Vec; rotation: Vec; scale: Vec; color: string; params?: unknown[]; metalness?: number; roughness?: number; clearcoat?: number; opacity?: number; mat?: string; glow?: number; hidden?: boolean; locked?: boolean; parent?: string };
 export type Doc = { version: 2; items: Item[] };
 export type History = { past: Doc[]; doc: Doc; future: Doc[] };
 
 export const NAMES: Record<Kind, string> = { box: "Cube", sphere: "Sphere", cylinder: "Cylinder", cone: "Cone", torus: "Torus", plane: "Plane", rbox: "Rounded box", lathe: "Lathe", tube: "Tube", extrude: "Extrusion", loft: "Loft",
-  skin: "Skin", prism: "Prism", sweep: "Sweep", subd: "Subdivision", hull: "Hull", bool: "Boolean", mirror: "Mirror", radial: "Radial", drape: "Surface line", nurbs: "NURBS surface" };
+  skin: "Skin", prism: "Prism", sweep: "Sweep", subd: "Subdivision", hull: "Hull", bool: "Boolean", mirror: "Mirror", radial: "Radial", drape: "Surface line", nurbs: "NURBS surface", group: "Group" };
 export const empty = (): History => ({ past: [], doc: { version: 2, items: [] }, future: [] });
 export const commit = (h: History, items: Item[]): History => ({ past: [...h.past, h.doc].slice(-100), doc: { version: 2, items }, future: [] });
 export const undo = (h: History): History => h.past.length ? { past: h.past.slice(0, -1), doc: h.past[h.past.length - 1], future: [h.doc, ...h.future] } : h;

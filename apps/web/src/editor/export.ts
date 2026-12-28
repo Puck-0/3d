@@ -17,9 +17,10 @@ export async function saveFile(data: BlobPart, name: string, type: string) {
 
 export function sceneOf(items: Item[]) {
   const scene = new THREE.Scene();
-  const built = new Map<string, THREE.Mesh>();
+  const built = new Map<string, THREE.Object3D>();
   for (const i of visible(items)) {
-    const m = new THREE.Mesh(geometryOf(i), new THREE.MeshPhysicalMaterial(materialProps(i)));
+    const m = i.kind === "group" ? new THREE.Group() : new THREE.Mesh(geometryOf(i), new THREE.MeshPhysicalMaterial(materialProps(i)));
+    m.userData.id = i.id;
     m.name = i.name; m.position.set(...i.position); m.rotation.set(...(i.rotation.map(THREE.MathUtils.degToRad) as [number, number, number])); m.scale.set(...i.scale);
     built.set(i.id, m);
   }

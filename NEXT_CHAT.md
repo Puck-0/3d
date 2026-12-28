@@ -128,3 +128,7 @@
 ## Phase 01, batch 2: hierarchy
 - Done: `parent` on items (`src/editor/tree.ts`), local transforms, parent picker in the Scene panel, export keeps the hierarchy.
 - Next: groups and pivot points, then cameras/lights in the document, then splitting Editor.tsx.
+
+## Phase 01, batch 3
+- Done: group kind, Group button, move/center pivot for groups, duplicate copies the subtree.
+- Next: cameras and lights in the document, then splitting Editor.tsx.

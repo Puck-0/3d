@@ -39,3 +39,29 @@ export function remove(items: Item[], id: string): Item[] {
   const up = items.find(i => i.id === id)?.parent;
   return childrenOf(items, id).reduce((all, c) => reparent(all, c.id, up), items).filter(i => i.id !== id);
 }
+
+/** Moves a part's pivot (position in its parent's space) while its children stay where they are. */
+export function movePivot(items: Item[], id: string, position: Vec): Item[] {
+  const moved = items.map(i => i.id === id ? { ...i, position } : i);
+  return childrenOf(items, id).reduce((all, c) => {
+    const inv = world(moved, moved.find(i => i.id === id)!).invert().multiply(world(items, c));
+    const t = new THREE.Vector3().setFromMatrixPosition(inv);
+    return all.map(i => i.id === c.id ? { ...i, position: t.toArray() as Vec } : i);
+  }, moved);
+}
+
+/** Wraps a part in a new group whose pivot is at the given world point. */
+export function wrap(items: Item[], id: string, group: Item, center: THREE.Vector3): Item[] {
+  const item = items.find(i => i.id === id)!;
+  const p = items.find(i => i.id === item.parent);
+  const at = p ? center.clone().applyMatrix4(world(items, p).invert()) : center;
+  return reparent([...items, { ...group, parent: item.parent, position: at.toArray() as Vec }], id, group.id);
+}
+
+/** Copies a part with everything inside it. */
+export function duplicate(items: Item[], id: string, newId: (old: string) => string): Item[] {
+  const set = items.filter(i => isInside(items, i, id));
+  const ids = new Map(set.map(i => [i.id, newId(i.id)]));
+  return set.map(i => ({ ...i, id: ids.get(i.id)!, parent: ids.get(i.parent ?? "") ?? i.parent,
+    ...(i.id === id ? { name: `${i.name} copy`, position: [i.position[0] + 0.5, i.position[1], i.position[2]] as Vec } : {}) }));
+}
