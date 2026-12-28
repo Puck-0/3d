@@ -2,7 +2,7 @@
 export type Kind = "box" | "sphere" | "cylinder" | "cone" | "torus" | "plane" | "rbox" | "lathe" | "tube" | "extrude" | "loft"
   | "skin" | "prism" | "sweep" | "subd" | "hull" | "bool" | "mirror" | "radial" | "drape" | "nurbs";
 export type Vec = [number, number, number];
-export type Item = { id: string; kind: Kind; name: string; position: Vec; rotation: Vec; scale: Vec; color: string; params?: unknown[]; metalness?: number; roughness?: number; clearcoat?: number; opacity?: number; mat?: string; glow?: number };
+export type Item = { id: string; kind: Kind; name: string; position: Vec; rotation: Vec; scale: Vec; color: string; params?: unknown[]; metalness?: number; roughness?: number; clearcoat?: number; opacity?: number; mat?: string; glow?: number; hidden?: boolean; locked?: boolean };
 export type Doc = { version: 1; items: Item[] };
 export type History = { past: Doc[]; doc: Doc; future: Doc[] };
 

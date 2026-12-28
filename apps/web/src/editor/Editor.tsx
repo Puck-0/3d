@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import { Grid, OrbitControls, TransformControls } from "@react-three/drei";
 import * as THREE from "three";
-import { Undo2, Redo2, Share, Maximize, Sun, Code2, Move, RotateCw, Scaling, Magnet, Copy, Trash2, Check } from "lucide-react";
+import { Undo2, Redo2, Share, Maximize, Sun, Code2, Move, RotateCw, Scaling, Magnet, Layers, Eye, EyeOff, Lock, Unlock, Palette, Copy, Trash2, Check } from "lucide-react";
 import Ruler from "./Ruler";
 import { Kind, Item, Vec, History, NAMES, empty, commit, undo, redo, create, parse } from "./doc";
 import "./editor.css";
@@ -51,6 +51,18 @@ export default function Editor() {
   const [prop, setProp] = useState(0);
   const [draft, setDraft] = useState<Partial<Item> | null>(null);
   const [sharing, setSharing] = useState(false);
+  const [scene, setScene] = useState(false);
+  const [views, setViews] = useState(false);
+  const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+  const press = useRef<{ timer: number; x: number; y: number } | null>(null);
+  const cancelPress = () => { if (press.current) clearTimeout(press.current.timer); press.current = null; };
+  const startPress = (id: string, x: number, y: number) => {
+    cancelPress();
+    press.current = { x, y, timer: window.setTimeout(() => {
+      setSelected(id); navigator.vibrate?.(15);
+      setMenu({ id, x: Math.min(Math.max(x, 130), innerWidth - 130), y: Math.min(Math.max(y, 140), innerHeight - 140) });
+    }, 450) };
+  };
   useEffect(() => setDraft(null), [selected, mode, axis, tab, prop]);
 
   useEffect(() => {
@@ -76,11 +88,46 @@ export default function Editor() {
   const [key, name, initial] = MATERIAL[prop];
   const commitValue = (p: Partial<Item>) => { setDraft(null); patch(p); };
   const outputs: [string, () => unknown][] = [["Photo", () => picture("photo")], ["4 views", () => picture("review")],
-    ...(["glb", "obj", "stl"] as Format[]).map(f => [f.toUpperCase(), () => exportModel(items, f).catch(fail("Export failed"))] as [string, () => unknown])];
+    ...(["glb", "obj", "stl"] as Format[]).map(f => [f.toUpperCase(), () => exportModel(items.filter(i => !i.hidden), f).catch(fail("Export failed"))] as [string, () => unknown])];
 
-  return <div className="ed" dir="ltr">
+  const edit = (id: string, p: Partial<Item>) => save(items.map(i => i.id === id ? { ...i, ...p } : i));
+  const duplicate = (i: Item) => add({ ...i, locked: false, hidden: false, id: create(i.kind, items.length).id, name: i.name + " copy", position: [i.position[0] + 0.5, i.position[1], i.position[2]] });
+  const remove = (id: string) => { save(items.filter(i => i.id !== id)); setSelected(null); };
+  const target = items.find(i => i.id === menu?.id);
+  const act = (run: () => void) => () => { setMenu(null); run(); };
+
+  return <div className="ed" dir="ltr"
+    onPointerDownCapture={e => { if (!e.isPrimary) cancelPress(); }}
+    onPointerMove={e => { const p = press.current; if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 10) cancelPress(); }}
+    onPointerCancel={cancelPress}
+    onPointerUp={e => {
+      cancelPress();
+      // Press, slide onto an action, release. Delete always needs its own tap.
+      if (menu) { const b = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLButtonElement>(".radial button:not(.danger)"); if (b) setTimeout(() => b.click()); }
+    }}>
+    {menu && target && <div className="radial" onPointerDown={e => { if (e.target === e.currentTarget) setMenu(null); }}>
+      <div style={{ left: menu.x, top: menu.y }}>
+        <button onClick={act(() => duplicate(target))}><Copy />Copy</button>
+        <button onClick={act(() => setTab("material"))}><Palette />Material</button>
+        <button onClick={act(() => edit(target.id, { hidden: true }))}><EyeOff />Hide</button>
+        <button className="danger" disabled={target.locked} onClick={act(() => remove(target.id))}><Trash2 />Delete</button>
+        <button onClick={act(() => edit(target.id, { locked: !target.locked }))}>{target.locked ? <Unlock /> : <Lock />}{target.locked ? "Unlock" : "Lock"}</button>
+      </div>
+    </div>}
+    {scene && <aside>
+      <div className="row"><strong>Scene ({items.length})</strong><button onClick={() => setScene(false)}>Close</button></div>
+      {!items.length && <span>Add a shape and it appears here.</span>}
+      <ul>{items.map(i => <li key={i.id} className={i.id === selected ? "on" : ""}>
+        {i.id === selected
+          ? <input key={i.name} aria-label="Name" defaultValue={i.name} onKeyDown={e => e.key === "Enter" && e.currentTarget.blur()} onBlur={e => { const n = e.target.value.trim(); if (n && n !== i.name) edit(i.id, { name: n }); }} />
+          : <button className="name" onClick={() => setSelected(i.id)}>{i.name}</button>}
+        <button aria-label={i.hidden ? "Show" : "Hide"} onClick={() => edit(i.id, { hidden: !i.hidden })}>{i.hidden ? <EyeOff /> : <Eye />}</button>
+        <button aria-label={i.locked ? "Unlock" : "Lock"} onClick={() => edit(i.id, { locked: !i.locked })}>{i.locked ? <Lock /> : <Unlock />}</button>
+      </li>)}</ul>
+    </aside>}
     <header>
       <strong>3D Studio</strong>
+      <button aria-label="Scene" onClick={() => setScene(!scene)}><Layers /></button>
       <button aria-label="Undo" onClick={() => change(undo)} disabled={!h.past.length}><Undo2 /></button>
       <button aria-label="Redo" onClick={() => change(redo)} disabled={!h.future.length}><Redo2 /></button>
       <button aria-label="Export" aria-expanded={sharing} onClick={() => setSharing(!sharing)} disabled={!items.length}><Share /></button>
@@ -97,13 +144,14 @@ export default function Editor() {
         <Capture api={shooter} />
         {look === "edit" && <group userData={{ helper: true }}><Grid infiniteGrid cellSize={0.25} sectionSize={1} cellColor="#3a3f47" sectionColor="#59606b" fadeDistance={30} position={[0, -0.001, 0]} /></group>}
         <group name="model">
-        {items.map(o => o.id === selected && draft ? { ...o, ...draft } : o).map(i => <mesh key={i.id} ref={i.id === selected ? setMesh : undefined} geometry={geometryOf(i)} castShadow receiveShadow
+        {items.map(o => o.id === selected && draft ? { ...o, ...draft } : o).filter(o => !o.hidden).map(i => <mesh key={i.id} ref={i.id === selected ? setMesh : undefined} geometry={geometryOf(i)} castShadow receiveShadow
           position={i.position} rotation={rad(i.rotation)} scale={i.scale}
-          onClick={e => { e.stopPropagation(); if (e.delta < 8) setSelected(i.id); }}>
+          onClick={e => { e.stopPropagation(); if (e.delta < 8) setSelected(i.id); }}
+          onPointerDown={e => { e.stopPropagation(); startPress(i.id, e.clientX, e.clientY); }}>
           <meshPhysicalMaterial {...materialProps(i)} {...(i.id === selected ? { emissive: "#7a4a00", emissiveIntensity: 1 } : {})} />
         </mesh>)}
         </group>
-        {item && mesh && <TransformControls object={mesh} mode={mode} size={1.3}
+        {item && !item.hidden && !item.locked && mesh && <TransformControls object={mesh} mode={mode} size={1}
           translationSnap={snap ? 0.25 : null} rotationSnap={snap ? Math.PI / 12 : null} scaleSnap={snap ? 0.25 : null}
           onMouseDown={() => { dragging.current = true; }}
           onMouseUp={() => {
@@ -111,15 +159,21 @@ export default function Editor() {
             patch({ [field]: (v as number[]).map(round) as Vec });
             setTimeout(() => { dragging.current = false; });
           }} />}
-        <OrbitControls makeDefault />
+        <OrbitControls makeDefault enabled={!menu} />
       </Canvas>
       <div className="island">
         <button aria-label={`View: ${LOOKS[look].name}`} onClick={() => setLook(l => l === "edit" ? "dark" : l === "dark" ? "light" : "edit")}><Sun /></button>
         <button aria-label="Fit" onClick={() => shooter.current?.frame()} disabled={!items.length}><Maximize /></button>
+        <button aria-expanded={views} onClick={() => setViews(!views)}>View</button>
+        {views && ([["Front", [0, 0, 1]], ["Right", [1, 0, 0]], ["Top", [0, 1, 0.001]], ["Iso", [1, 0.8, 1]]] as [string, [number, number, number]][]).map(([n, d]) =>
+          <button key={n} onClick={() => { shooter.current?.frame(d); setViews(false); }}>{n}</button>)}
       </div>
     </main>
     <footer>
-      {item ? <>
+      {item?.locked || item?.hidden ? <div className="row">
+        <button onClick={() => edit(item.id, { locked: false, hidden: false })}><Unlock />{item.locked ? "Unlock" : "Show"} {item.name}</button>
+        <button onClick={() => setSelected(null)}><Check />Done</button>
+      </div> : item ? <>
         <div className="row">
           <button aria-pressed={tab === "shape"} onClick={() => setTab("shape")}>Transform</button>
           <button aria-pressed={tab === "material"} onClick={() => setTab("material")}>Material</button>

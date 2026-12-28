@@ -6,14 +6,14 @@ const clean = (n: number) => Math.round(n * 1000) / 1000;
 
 // Drag sideways to change. Moving the finger away vertically is 10x finer. Tap the number to type.
 export default function Ruler({ label, value, step, snap, min = -Infinity, max = Infinity, onPreview, onCommit, onCancel }: Props) {
-  const drag = useRef<{ id: number; x: number; y: number; raw: number; last: number; moved: boolean } | null>(null);
+  const drag = useRef<{ id: number; x: number; y: number; raw: number; last: number; from: number; moved: boolean } | null>(null);
   const [fine, setFine] = useState(false);
   const [typing, setTyping] = useState(false);
   const limit = (n: number) => clean(Math.min(max, Math.max(min, n)));
   const end = (keep: boolean) => {
     const d = drag.current; drag.current = null; setFine(false);
     if (!d) return;
-    if (keep && d.moved && d.last !== value) onCommit(d.last); else onCancel();
+    if (keep && d.moved && d.last !== d.from) onCommit(d.last); else onCancel();
   };
   return <div className="ruler">
     <div className="readout">
@@ -30,7 +30,7 @@ export default function Ruler({ label, value, step, snap, min = -Infinity, max =
       onPointerDown={e => {
         if (drag.current) return;
         e.currentTarget.setPointerCapture(e.pointerId);
-        drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, raw: value, last: value, moved: false };
+        drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, raw: value, last: value, from: value, moved: false };
       }}
       onPointerMove={e => {
         const d = drag.current;

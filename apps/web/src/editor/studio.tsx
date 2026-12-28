@@ -58,7 +58,7 @@ export function Studio({ look, shadowKey }: { look: Look; shadowKey: unknown }) 
 }
 
 const VIEWS: [number, number, number][] = [[1, 0.3, 0.9], [0, 0.06, 1], [-1, 0.42, -0.9], [0.02, 1, 0.02]];
-export type Shooter = { frame(): void; photo(): Promise<Blob>; review(): Promise<Blob> };
+export type Shooter = { frame(dir?: [number, number, number]): void; photo(): Promise<Blob>; review(): Promise<Blob> };
 type Orbit = { target: THREE.Vector3; update(): void };
 
 function aim(camera: THREE.PerspectiveCamera, box: THREE.Box3, dir: [number, number, number], aspect: number) {
@@ -109,9 +109,9 @@ export function Capture({ api }: { api: MutableRefObject<Shooter | null> }) {
       return new Promise<Blob>((ok, fail) => out.toBlob(b => b ? ok(b) : fail(new Error("Could not create the image")), "image/png"));
     };
     api.current = {
-      frame() {
+      frame(dir = VIEWS[0]) {
         const { camera, controls, size } = get();
-        const centre = aim(camera as THREE.PerspectiveCamera, bounds(), VIEWS[0], size.width / size.height);
+        const centre = aim(camera as THREE.PerspectiveCamera, bounds(), dir, size.width / size.height);
         const orbit = controls as unknown as Orbit | null;
         if (orbit) { orbit.target.copy(centre); orbit.update(); }
       },
