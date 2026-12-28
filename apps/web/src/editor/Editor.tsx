@@ -27,7 +27,7 @@ function Num({ value, onSet }: { value: number; onSet: (n: number) => void }) {
     onBlur={e => { const n = Number(e.target.value); if (e.target.value.trim() && Number.isFinite(n) && n !== round(value)) onSet(n); else e.target.value = String(round(value)); }} />;
 }
 
-export default function Editor({ onAI }: { onAI: () => void }) {
+export default function Editor() {
   const [start] = useState(load);
   const [h, setH] = useState(start.h);
   const [error, setError] = useState(start.error);
@@ -74,7 +74,6 @@ export default function Editor({ onAI }: { onAI: () => void }) {
       <button onClick={() => picture("photo")} disabled={!items.length}>Photo</button>
       <button onClick={() => picture("review")} disabled={!items.length}>4 views</button>
       {(["glb", "obj", "stl"] as Format[]).map(f => <button key={f} disabled={!items.length} onClick={() => exportModel(items, f).catch(fail("Export failed"))}>{f.toUpperCase()}</button>)}
-      <button onClick={onAI}>From photos</button>
     </header>
     {error && <p role="alert">{error}</p>}
     {coding && <CodePanel onClose={() => setCoding(false)} onDone={(parts, replace) => {

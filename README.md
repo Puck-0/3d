@@ -1,41 +1,15 @@
-> **المسار الجديد (محرر النمذجة): اقرأ [`NEXT_CHAT.md`](NEXT_CHAT.md) أولًا.**
+> Read [`NEXT_CHAT.md`](NEXT_CHAT.md) first.
 
 # 3D Studio
 
-Turns photos of a physical product into a textured 3D model (Meshy AI), with a viewer, projects, and export.
-Android app (Capacitor APK built by GitHub Actions) + FastAPI backend.
+Offline 3D modelling app for Android (React, Three.js, Capacitor, Rust script engine).
 
-> **Continuing in a new chat / with a new developer?** Read [`HANDOFF.md`](HANDOFF.md) first (then `docs/PLAN.md` and `docs/FREE_STACK_RESEARCH.md`). It says exactly where the work stopped and what to do next.
-
-## Layout
-```
-apps/web/        React + TypeScript + Vite + Tailwind + React Three Fiber, wrapped with Capacitor for Android
-backend/         FastAPI: uploads, projects, Meshy provider, background task tracking (tests in backend/tests)
-assets/          app icon and splash sources
-scripts/         patch-android.py (version number, fixed signing key, keyboard behaviour)
-keystore/        debug.keystore: fixed signing key so every APK installs as an update
-docs/            PLAN.md (requirements + stages), DEPLOY_BACKEND.md
-.github/         build-apk.yml (APK on every push to main), ci.yml (tests on pull requests)
-.env.example     backend settings (copy to backend/.env)
-```
-
-## Get the APK (no tools needed on your PC)
-1. Create an empty GitHub repository and upload the contents of this folder to the `main` branch (keep the `keystore` and `.github` folders).
-2. Open **Actions**: *Build Android APK* starts by itself (about 10 minutes the first time).
-3. When it is green, open **Releases -> "3D Studio (latest build)"** and download `Studio3D.apk`.
-
-The app needs the backend to generate models: see `docs/DEPLOY_BACKEND.md`, then enter its HTTPS address in the app under **Settings -> Backend address**.
+## Get the APK
+Push to `main`, wait for *Build Android APK* in Actions, then download `Studio3D.apk` from Releases.
 
 ## Run on a computer
 ```bash
-# backend
-cd backend && python -m venv .venv && source .venv/bin/activate
-pip install -r requirements-dev.txt
-cp ../.env.example .env            # set MESHY_API_KEY (or SIMULATION_MODE=true, which makes no model)
-uvicorn app.main:app --reload      # http://localhost:8000
-pytest -q                          # 24 tests
-
-# web
-cd apps/web && npm install && npm run dev   # http://localhost:5173
+sh engine/build.sh
+cd apps/web && npm install && npm run dev
 npm test && npm run typecheck && npm run build
 ```
