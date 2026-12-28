@@ -4,7 +4,7 @@ import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.j
 import type { Vec } from "./doc";
 import { fromManifold, kernel, toManifold } from "./kernel";
 
-export type BevelOp = { at: Vec; width: number };
+export type BevelOp = { at: Vec; width: number; segments?: number };
 type Edge = { a: THREE.Vector3; b: THREE.Vector3; n: THREE.Vector3; in: THREE.Vector3 };
 
 export function findEdge(g: THREE.BufferGeometry, at: THREE.Vector3) {
@@ -43,9 +43,20 @@ export function bevel(source: THREE.BufferGeometry, ops: BevelOp[]) {
     const e = findEdge(g, new THREE.Vector3(...op.at));
     if (!e) continue;
     const [f, s] = e.faces, w = op.width;
-    const out = f.n.clone().add(s.n).normalize().multiplyScalar(w);
-    const section = [f.in.clone().multiplyScalar(w), f.in.clone().multiplyScalar(w).addScaledVector(f.n, w), out, s.in.clone().multiplyScalar(w).addScaledVector(s.n, w), s.in.clone().multiplyScalar(w)];
-    const cutter = kernel().Manifold.hull([e.from, e.to].flatMap(end => section.map(v => end.clone().add(v).toArray() as Vec)));
+    // Round profile: an arc tangent to both faces, cut away piece by piece.
+    const radius = w * Math.tan(f.in.angleTo(s.in) / 2);
+    const centre = f.in.clone().multiplyScalar(w).addScaledVector(f.n, -radius);
+    const count = Math.max(1, op.segments ?? 1);
+    const turn = new THREE.Quaternion().setFromUnitVectors(f.n, s.n);
+    const arc = Array.from({ length: count + 1 }, (_, k) => {
+      const dir = f.n.clone().applyQuaternion(new THREE.Quaternion().slerp(turn, k / count));
+      const on = centre.clone().addScaledVector(dir, radius);
+      return [on, on.clone().addScaledVector(dir, w * 2)];
+    });
+    const pieces = arc.slice(1).map((next, k) => kernel().Manifold.hull(
+      [e.from, e.to].flatMap(end => [...arc[k], ...next].map(v => end.clone().add(v).toArray() as Vec))));
+    const cutter = kernel().Manifold.union(pieces);
+    for (const m of pieces) m.delete();
     const body = toManifold(g), cut = body.subtract(cutter);
     g = fromManifold(cut);
     for (const m of [cutter, body, cut]) m.delete();

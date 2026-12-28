@@ -2,7 +2,7 @@
 export type Kind = "box" | "sphere" | "cylinder" | "cone" | "torus" | "plane" | "rbox" | "lathe" | "tube" | "extrude" | "loft"
   | "skin" | "prism" | "sweep" | "subd" | "hull" | "bool" | "mirror" | "radial" | "drape" | "nurbs" | "group";
 export type Vec = [number, number, number];
-export type Item = { id: string; kind: Kind; name: string; position: Vec; rotation: Vec; scale: Vec; color: string; params?: unknown[]; metalness?: number; roughness?: number; clearcoat?: number; opacity?: number; mat?: string; glow?: number; hidden?: boolean; locked?: boolean; parent?: string; deform?: { twist: number; taper: number; bend: number }; mirror?: { axis: 0 | 1 | 2; offset: number }; array?: { count: number; x: number; y: number; z: number }; faces?: { at: Vec; normal: Vec; inset: number; distance: number }[]; bevels?: { at: Vec; width: number }[]; surface?: { smooth: number; crease: number } };
+export type Item = { id: string; kind: Kind; name: string; position: Vec; rotation: Vec; scale: Vec; color: string; params?: unknown[]; metalness?: number; roughness?: number; clearcoat?: number; opacity?: number; mat?: string; glow?: number; hidden?: boolean; locked?: boolean; parent?: string; deform?: { twist: number; taper: number; bend: number }; mirror?: { axis: 0 | 1 | 2; offset: number }; array?: { count: number; x: number; y: number; z: number }; faces?: { at: Vec; normal: Vec; inset: number; distance: number }[]; bevels?: { at: Vec; width: number; segments?: number }[]; surface?: { smooth: number; crease: number } };
 export type Camera = { id: string; name: string; position: Vec; target: Vec; fov: number };
 export type Light = { sun: number; angle: number };
 export type Doc = { version: 2; items: Item[]; cameras?: Camera[]; light?: Light };
@@ -25,7 +25,7 @@ export function parse(text: string | null): Doc {
   if ((d?.version !== 1 && d?.version !== 2) || !Array.isArray(d.items) || !d.items.every((i: Item) => typeof i?.id === "string" && typeof i.name === "string" && i.kind in NAMES
     && vec(i.position) && vec(i.rotation) && vec(i.scale) && flag(i.hidden) && flag(i.locked)
     && (i.surface === undefined || (Number.isFinite(i.surface?.smooth) && i.surface!.smooth >= 0 && i.surface!.smooth <= 20 && Number.isFinite(i.surface!.crease)))
-    && (i.bevels === undefined || (Array.isArray(i.bevels) && i.bevels.every(b => vec(b?.at) && b.width > 0)))
+    && (i.bevels === undefined || (Array.isArray(i.bevels) && i.bevels.every(b => vec(b?.at) && b.width > 0 && (b.segments === undefined || (Number.isInteger(b.segments) && b.segments >= 1 && b.segments <= 12)))))
     && (i.faces === undefined || (Array.isArray(i.faces) && i.faces.every(f => vec(f?.at) && vec(f.normal) && Number.isFinite(f.inset) && Number.isFinite(f.distance))))
     && (i.deform === undefined || [i.deform?.twist, i.deform?.taper, i.deform?.bend].every(Number.isFinite))
     && (i.mirror === undefined || ([0, 1, 2].includes(i.mirror?.axis!) && Number.isFinite(i.mirror?.offset)))
