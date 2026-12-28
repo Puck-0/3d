@@ -113,7 +113,7 @@ export default function Editor({ onAI }: { onAI: () => void }) {
         <Capture api={shooter} />
         {look === "edit" && <group userData={{ helper: true }}><Grid infiniteGrid cellSize={0.25} sectionSize={1} cellColor="#3a3f47" sectionColor="#59606b" fadeDistance={30} position={[0, -0.001, 0]} /></group>}
         <group name="model">
-        <Parts items={items} selected={selected} setObject={setMesh} onSelect={setSelected} face={face} onFace={faceMode || edgeMode ? (at, normal) => setFace({ at, normal }) : undefined} />
+        <Parts items={items} selected={selected} setObject={setMesh} onSelect={setSelected} face={face} edit={faceMode ? "face" : edgeMode ? "edge" : null} onFace={faceMode || edgeMode ? (at, normal) => setFace({ at, normal }) : undefined} />
         </group>
         {item && shown.includes(item) && !item.locked && !faceMode && !edgeMode && mesh && <TransformControls object={mesh} mode={mode} size={1.3}
           translationSnap={snap ? 0.25 : null} rotationSnap={snap ? Math.PI / 12 : null} scaleSnap={snap ? 0.25 : null}

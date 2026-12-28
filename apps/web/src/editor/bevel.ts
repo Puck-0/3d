@@ -7,7 +7,7 @@ import { fromManifold, kernel, toManifold } from "./kernel";
 export type BevelOp = { at: Vec; width: number };
 type Edge = { a: THREE.Vector3; b: THREE.Vector3; n: THREE.Vector3; in: THREE.Vector3 };
 
-function findEdge(g: THREE.BufferGeometry, at: THREE.Vector3) {
+export function findEdge(g: THREE.BufferGeometry, at: THREE.Vector3) {
   const flat = g.index ? g.toNonIndexed() : g, pos = flat.getAttribute("position");
   const key = (v: THREE.Vector3) => v.toArray().map(n => Math.round(n * 1e4)).join();
   const edges = new Map<string, Edge[]>();
