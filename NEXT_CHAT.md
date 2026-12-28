@@ -1,6 +1,6 @@
 # رسالة إلى المحادثة التالية (اقرأها أولًا)
 
-آخر تحديث: 2026-12-28. ابدأ بها ثم `README.md`. 
+آخر تحديث: 2026-12-28. ابدأ بها ثم `README.md`. ملف `HANDOFF.md` يخص المسار القديم (توليد المجسمات من الصور) وحده.
 
 **طريقة الاستئناف:** ارفع المشروع مضغوطًا وقل: «اقرأ NEXT_CHAT.md وأكمل».
 
@@ -35,7 +35,7 @@
 اختبارات القبول: (أ) مبنى من خمسة طوابق يُكرر ويُحفظ ويُصدّر. (ب) مجسم بأبعاد دقيقة بعمليات قابلة للتعديل. (ج) رأس منحوت. (د) حي كبير بأداء مقبول. (هـ) كل ذلك باللمس فقط.
 
 ## آخر خطوة منفذة
-أول نسخة من المحرر في `apps/web/src/editor` (ملفات `doc.ts` و`Editor.tsx` و`editor.css`)، وصارت الشاشة الرئيسية عبر `src/main.tsx`.
+أول نسخة من المحرر في `apps/web/src/editor` (ملفات `doc.ts` و`Editor.tsx` و`editor.css`)، وصارت الشاشة الرئيسية عبر `src/main.tsx`، والتوليد بالذكاء خلف زر.
 
 فيها: ستة أشكال، تحديد، تحريك وتدوير ومقاس بالمقبض وبالأرقام، التقاط، لون، تكرار، حذف، تراجع وإعادة، حفظ تلقائي لمشروع واحد في `localStorage`، تصدير GLB.
 
@@ -49,6 +49,7 @@
 3. ثم المرحلة 2.
 
 ## تنبيهات
+- `index.html` في الجذر ومجلدا `frontend` و`web` تبدو نسخًا رُفعت خطأً، والبناء يعتمد `apps/web`. لا تحذفها دون إذن.
 - ملف المشروع رقم إصداره 1، وأي تغيير في شكله يحتاج ترحيلًا.
 
 ## تحديث: التوليد بالكود (2026-12-28)
@@ -117,25 +118,9 @@
 - أُصلح في `run.ts`، وأضيف اختبار في `code.test.ts`. تُحقق منه على محرك wasm، ولم يُعد تشغيل GitHub بعد.
 - خطوتا `npm run build` وبناء APK لم تُنفذا بعد على النسخة الجديدة.
 
-## تحديث: حذف التوليد من الصور (2026-12-28)
-- بطلب صاحب المشروع حُذفت الميزة كلها: صفحاتها وbackend والنسخ القديمة ومشاركة الصور.
-- لم يُشغَّل `typecheck` أو `test` أو `build` بعد الحذف.
-- التالي: خطة UI/UX وهوية بصرية، ولا تنفيذ قبل موافقته.
-
-## الدفعة 1: الواجهة الجديدة (2026-12-28)
-- الاتجاه «أ»: تخطيط عمودي وأفقي، ومسطرة سحب (`editor/Ruler.tsx`)، وتبويب مواد، وقائمة تصدير.
-- لم يُشغَّل `typecheck` الكامل ولا الاختبارات ولا `build`، ولم تُرَ الواجهة على متصفح أو هاتف.
-- التالي: ملاحظات التجربة، ثم القائمة الدائرية والأزرار الملتصقة بالجسم، ثم Web Worker.
-
-## المرحلة 2: أنظمة التفاعل (2026-12-28)
-- تدقيق: الواجهة كلها في `editor/`، والمحرك (`doc` و`geo` و`kernel` و`export`) لم يتغير.
-- أضيف: قائمة دائرية (`Radial.tsx` و`radial.ts`)، ولوحتا المشهد والمفتش، ومسطرة لكل القيم ومنها الأبعاد، وحدود تحديد.
-- اختُبر: حساب قطاعات القائمة فقط. لم يُشغَّل `typecheck` الكامل ولا `test` ولا `build`، ولم تُر الواجهة.
-- ناقص: التحديد المتعدد، الطرح والمرايا باللمس، مقابض متعددة المحاور للدوران، محرر الكود، المشاريع، Web Worker، قياس الأداء.
-
-## المرحلة صفر: تثبيت جزئي (2026-12-28)
-- تنفيذ السكربتات صار في Web Worker (`code/worker.ts` و`code/start.ts`) مع زر Stop ومهلة 60 ثانية. بناء الأشكال (`geometryOf`) ما زال في الخيط الرئيسي.
-- نجحت هنا (بأداة بديلة عن vitest): `doc` و`nurbs` و`join`، وعددها 17. ومثالا EXAMPLE وCAR على المحرك المرفق.
-- SURFACES يفشل على `engine.wasm` المرفق لأنه قديم (لا يعرف `nurbs`). يبنيه GitHub Actions من المصدر.
-- لم يُشغَّل: `cargo`، و`code.test.ts`، و`typecheck` الكامل، و`vite build`، وAPK، وأي تجربة على هاتف.
-- التالي: بناء أخضر على GitHub قبل أي ميزة جديدة، ثم نقل بناء الأشكال إلى Worker، ثم الطرح والدمج باللمس.
+## Phase 01, first slice (2026-12-28)
+- Done: project format v2 (v1 upgraded on load), id validation, autosave backup/recovery, Save/Open of project.json, Scene panel (rename, hide, lock). Hidden parts are left out of exports.
+- Conventions: Y up, right-handed; rotation stored in degrees; transforms are currently all world-space.
+- Verified: tsc, vite build, 35/36 tests. The NURBS script test fails locally because the committed engine.wasm is stale; CI rebuilds it (not verified here).
+- Not done: parent-child hierarchy, groups, pivots, cameras/lights in the document, Editor split into modules, Android device test.
+- Next: add parentId with world matrices to rendering and export, with tests. Do not start Phase 02 before this.

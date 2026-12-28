@@ -58,7 +58,7 @@ export function Studio({ look, shadowKey }: { look: Look; shadowKey: unknown }) 
 }
 
 const VIEWS: [number, number, number][] = [[1, 0.3, 0.9], [0, 0.06, 1], [-1, 0.42, -0.9], [0.02, 1, 0.02]];
-export type Shooter = { frame(dir?: [number, number, number], id?: string): void; photo(): Promise<Blob>; review(): Promise<Blob> };
+export type Shooter = { frame(): void; photo(): Promise<Blob>; review(): Promise<Blob> };
 type Orbit = { target: THREE.Vector3; update(): void };
 
 function aim(camera: THREE.PerspectiveCamera, box: THREE.Box3, dir: [number, number, number], aspect: number) {
@@ -79,10 +79,8 @@ function aim(camera: THREE.PerspectiveCamera, box: THREE.Box3, dir: [number, num
 export function Capture({ api }: { api: MutableRefObject<Shooter | null> }) {
   const get = useThree(s => s.get);
   useEffect(() => {
-    const bounds = (id?: string) => {
-      const box = new THREE.Box3(), all = get().scene.getObjectByName("model"), one = id ? all?.getObjectByName(id) : undefined;
-      if (one) return box.setFromObject(one, true);
-      const model = all;
+    const bounds = () => {
+      const box = new THREE.Box3(), model = get().scene.getObjectByName("model");
       if (model?.children.length) box.setFromObject(model, true); else box.set(new THREE.Vector3(-1, 0, -1), new THREE.Vector3(1, 1, 1));
       return box;
     };
@@ -111,9 +109,9 @@ export function Capture({ api }: { api: MutableRefObject<Shooter | null> }) {
       return new Promise<Blob>((ok, fail) => out.toBlob(b => b ? ok(b) : fail(new Error("Could not create the image")), "image/png"));
     };
     api.current = {
-      frame(dir = VIEWS[0], id) {
+      frame() {
         const { camera, controls, size } = get();
-        const centre = aim(camera as THREE.PerspectiveCamera, bounds(id), dir, size.width / size.height);
+        const centre = aim(camera as THREE.PerspectiveCamera, bounds(), VIEWS[0], size.width / size.height);
         const orbit = controls as unknown as Orbit | null;
         if (orbit) { orbit.target.copy(centre); orbit.update(); }
       },

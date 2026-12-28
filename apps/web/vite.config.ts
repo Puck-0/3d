@@ -11,4 +11,5 @@ export default defineConfig({
     chunkSizeWarningLimit: 3000,
     rollupOptions: { output: { assetFileNames: "assets/[name]-[hash][extname]" } },
   },
+  server: { proxy: { "/api": "http://localhost:8000" } },
 });
