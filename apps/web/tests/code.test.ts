@@ -31,6 +31,10 @@ describe("code generation", () => {
   it("reports script errors", async () => {
     await expect(run("boom()")).rejects.toThrow("boom");
   });
+  it("accepts a last statement without a semicolon", async () => {
+    for (const code of ["cube([0,0,0,1,1,1])", "let a = cube([0,0,0,1,1,1])", "cube([0,0,0,1,1,1]); // note", "for i in 0..1 { cube([0,0,0,1,1,1]) }"])
+      expect(await run(code), code).toHaveLength(1);
+  });
   it("cuts and splits solids exactly", async () => {
     const [cut] = await run("let a = cube([0,0,0, 2,2,2]); cut(a, cube([1,0,0, 1,1,1]));");
     expect(volume(cut)).toBeCloseTo(7.5, 2);

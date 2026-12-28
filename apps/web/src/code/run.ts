@@ -10,7 +10,7 @@ let compiled: WebAssembly.Module | undefined;
 export async function runScript(wasm: BufferSource, code: string, stamp = Date.now().toString(36)): Promise<Item[]> {
   compiled ??= await WebAssembly.compile(wasm);
   const e = (await WebAssembly.instantiate(compiled)).exports as unknown as Engine;
-  const input = new TextEncoder().encode(`${code}\n${PRELUDE}`);
+  const input = new TextEncoder().encode(`${code}\n;\n${PRELUDE}`); // the lone ";" ends a last statement written without one
   const ptr = e.alloc(input.length);
   new Uint8Array(e.memory.buffer, ptr, input.length).set(input);
   const out = e.run_script(ptr, input.length);
