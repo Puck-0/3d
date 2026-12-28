@@ -37,6 +37,7 @@ skin([x,y,z], [[x, [[y,z,sharp?], ...]], ...])
   Car bodies, hulls, aircraft, creature bodies. Each section: points from the bottom centre (z=0) around the right side (z = half width) to the top centre (z=0), mirrored automatically. Same point count in every section. A third value of 1 makes a sharp line (shoulder line). 7 points and 8 to 10 sections work very well.
 subd([[x,y,z],...], [[face indices],...], [[sharp edge a,b],...], levels)   // a low-poly cage becomes a smooth surface
 hull([[x,y,z], ...])   // convex hull: wings and angular pieces
+bezier(points, n)  bspline(points, n)  catmull(points, n)   // return smooth point lists for tube and sweep
 sweep([[x,y,z],...], [[side,up],...], end_scale)   // a profile carried along a path: sills, frames, handles
 prism("x"|"y"|"z", [[a,b],...], from, to)   // extruded polygon. z: points are (x,y) · y: (x,z) · x: (z,y)
 smooth([[a,b,sharp?],...], 6)   // smooths a closed outline

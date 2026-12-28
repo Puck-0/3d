@@ -300,7 +300,7 @@ function placed(n: Node, build: Build) {
   return weld(build(n)).applyMatrix4(matrixOf(n));
 }
 
-function toManifold(g: THREE.BufferGeometry): Manifold {
+export function toManifold(g: THREE.BufferGeometry): Manifold {
   if (!wasm) throw new Error("The geometry engine is still loading");
   const w = weld(g); // also restores outward faces after mirroring
   const mesh = new wasm.Mesh({ numProp: 3, vertProperties: new Float32Array(w.getAttribute("position").array), triVerts: new Uint32Array(w.index!.array) });
@@ -308,7 +308,7 @@ function toManifold(g: THREE.BufferGeometry): Manifold {
   return new wasm.Manifold(mesh);
 }
 
-function fromManifold(m: Manifold) {
+export function fromManifold(m: Manifold) {
   const mesh = m.getMesh(), pos: number[] = [];
   for (let i = 0; i < mesh.vertProperties.length; i += mesh.numProp) pos.push(mesh.vertProperties[i], mesh.vertProperties[i + 1], mesh.vertProperties[i + 2]);
   const g = new THREE.BufferGeometry();
@@ -396,4 +396,8 @@ export function buildAdvanced({ kind, params: p }: Node, build: Build): THREE.Bu
     }
     case "drape": return drape(a[0], a[1], a[2], build);
   }
+}
+export function kernel() {
+  if (!wasm) throw new Error("The geometry kernel is still loading.");
+  return wasm;
 }

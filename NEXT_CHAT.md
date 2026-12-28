@@ -149,3 +149,15 @@
 ## Phase 02, batch 2
 - Done: mirror and array modifiers (`src/editor/repeat.ts`). Overlapping copies are not booleaned together.
 - Next: face/edge selection, then extrude/inset/bevel.
+
+## Phase 02, batch 3
+- Done: flat-face picking with inset and extrude (`src/editor/faces.ts`).
+- Next: edge selection and bevel.
+
+## Phase 02, batch 4
+- Done: single convex-edge chamfer (`src/editor/bevel.ts`). Rounded bevel is not implemented.
+- Next: splines (Bezier/B-spline) for loft and sweep.
+
+## Phase 02, batch 5
+- Done: bezier, bspline, catmull in `src/code/prelude.rhai`, tested with tube.
+- Next: loft and Coons patch.

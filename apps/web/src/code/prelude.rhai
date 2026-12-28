@@ -81,3 +81,55 @@ fn match_g2(a, b, degree) {
   }
   out
 }
+
+// Curves. Points are [x,y,z]; n is the number of samples along each span.
+fn mix4(a, b, c, d, wa, wb, wc, wd) {
+  let out = [];
+  for k in 0..3 { out.push(wa * a[k] + wb * b[k] + wc * c[k] + wd * d[k]); }
+  out
+}
+// One Bezier curve with any number of control points.
+fn bezier(points, n) {
+  let out = [];
+  for s in 0..(n + 1) {
+    let t = s.to_float() / n.to_float();
+    let p = points;
+    while p.len() > 1 {
+      let next = [];
+      for i in 0..(p.len() - 1) { next.push(mix4(p[i], p[i+1], p[i], p[i], 1.0 - t, t, 0.0, 0.0)); }
+      p = next;
+    }
+    out.push(p[0]);
+  }
+  out
+}
+// Uniform cubic B-spline: smooth, stays near the points. Needs at least 4.
+fn bspline(points, n) {
+  let out = [];
+  for i in 0..(points.len() - 3) {
+    let first = if i == 0 { 0 } else { 1 };
+    for s in first..(n + 1) {
+      let t = s.to_float() / n.to_float();
+      let u = 1.0 - t;
+      out.push(mix4(points[i], points[i+1], points[i+2], points[i+3],
+        u*u*u / 6.0, (3.0*t*t*t - 6.0*t*t + 4.0) / 6.0, (-3.0*t*t*t + 3.0*t*t + 3.0*t + 1.0) / 6.0, t*t*t / 6.0));
+    }
+  }
+  out
+}
+// Catmull-Rom: passes through every point.
+fn catmull(points, n) {
+  let out = [];
+  let last = points.len() - 1;
+  for i in 0..last {
+    let a = points[if i == 0 { 0 } else { i - 1 }];
+    let d = points[if i + 2 > last { last } else { i + 2 }];
+    let first = if i == 0 { 0 } else { 1 };
+    for s in first..(n + 1) {
+      let t = s.to_float() / n.to_float();
+      out.push(mix4(a, points[i], points[i+1], d,
+        (-t*t*t + 2.0*t*t - t) / 2.0, (3.0*t*t*t - 5.0*t*t + 2.0) / 2.0, (-3.0*t*t*t + 4.0*t*t + t) / 2.0, (t*t*t - t*t) / 2.0));
+    }
+  }
+  out
+}
