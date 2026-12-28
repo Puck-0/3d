@@ -2,7 +2,7 @@
 export type Kind = "box" | "sphere" | "cylinder" | "cone" | "torus" | "plane" | "rbox" | "lathe" | "tube" | "extrude" | "loft"
   | "skin" | "prism" | "sweep" | "subd" | "hull" | "bool" | "mirror" | "radial" | "drape" | "nurbs";
 export type Vec = [number, number, number];
-export type Item = { id: string; kind: Kind; name: string; position: Vec; rotation: Vec; scale: Vec; color: string; params?: unknown[]; metalness?: number; roughness?: number; clearcoat?: number; opacity?: number; mat?: string; glow?: number; hidden?: boolean; locked?: boolean };
+export type Item = { id: string; kind: Kind; name: string; position: Vec; rotation: Vec; scale: Vec; color: string; params?: unknown[]; metalness?: number; roughness?: number; clearcoat?: number; opacity?: number; mat?: string; glow?: number; hidden?: boolean; locked?: boolean; parent?: string };
 export type Doc = { version: 2; items: Item[] };
 export type History = { past: Doc[]; doc: Doc; future: Doc[] };
 
@@ -22,6 +22,14 @@ export function parse(text: string | null): Doc {
   if ((d?.version !== 1 && d?.version !== 2) || !Array.isArray(d.items) || !d.items.every((i: Item) => typeof i?.id === "string" && typeof i.name === "string" && i.kind in NAMES
     && vec(i.position) && vec(i.rotation) && vec(i.scale) && flag(i.hidden) && flag(i.locked)) || new Set(d.items.map((i: Item) => i.id)).size !== d.items.length)
     throw new Error("Invalid project file");
+  const up = new Map<string, string | undefined>(d.items.map((i: Item) => [i.id, i.parent]));
+  for (const i of d.items as Item[]) {
+    const seen = new Set([i.id]);
+    for (let p = i.parent; p !== undefined; p = up.get(p)) {
+      if (!up.has(p) || seen.has(p)) throw new Error("Invalid project file");
+      seen.add(p);
+    }
+  }
   return { version: 2, items: d.items };
 }
 

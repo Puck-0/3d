@@ -124,3 +124,7 @@
 - Verified: tsc, vite build, 35/36 tests. The NURBS script test fails locally because the committed engine.wasm is stale; CI rebuilds it (not verified here).
 - Not done: parent-child hierarchy, groups, pivots, cameras/lights in the document, Editor split into modules, Android device test.
 - Next: add parentId with world matrices to rendering and export, with tests. Do not start Phase 02 before this.
+
+## Phase 01, batch 2: hierarchy
+- Done: `parent` on items (`src/editor/tree.ts`), local transforms, parent picker in the Scene panel, export keeps the hierarchy.
+- Next: groups and pivot points, then cameras/lights in the document, then splitting Editor.tsx.

@@ -3,6 +3,7 @@ import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { OBJExporter } from "three/examples/jsm/exporters/OBJExporter.js";
 import { STLExporter } from "three/examples/jsm/exporters/STLExporter.js";
 import type { Item } from "./doc";
+import { visible, world } from "./tree";
 import { geometryOf, materialProps } from "./geo";
 
 /** Share sheet on phones, download elsewhere. */
@@ -14,13 +15,16 @@ export async function saveFile(data: BlobPart, name: string, type: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-function sceneOf(items: Item[]) {
+export function sceneOf(items: Item[]) {
   const scene = new THREE.Scene();
-  for (const i of items) {
+  const built = new Map<string, THREE.Mesh>();
+  for (const i of visible(items)) {
     const m = new THREE.Mesh(geometryOf(i), new THREE.MeshPhysicalMaterial(materialProps(i)));
     m.name = i.name; m.position.set(...i.position); m.rotation.set(...(i.rotation.map(THREE.MathUtils.degToRad) as [number, number, number])); m.scale.set(...i.scale);
-    scene.add(m);
+    built.set(i.id, m);
   }
+  // Keep the hierarchy in the exported file.
+  for (const i of visible(items)) (built.get(i.parent ?? "") ?? scene).add(built.get(i.id)!);
   scene.updateMatrixWorld(true);
   return scene;
 }

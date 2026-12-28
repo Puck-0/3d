@@ -3,6 +3,7 @@ import { Canvas } from "@react-three/fiber";
 import { Grid, OrbitControls, TransformControls } from "@react-three/drei";
 import * as THREE from "three";
 import { Kind, Item, Vec, History, NAMES, empty, commit, undo, redo, create, parse, recover } from "./doc";
+import { childrenOf, isInside, remove, reparent, visible } from "./tree";
 import "./editor.css";
 import { geometryOf, materialProps } from "./geo";
 import CodePanel from "../code/CodePanel";
@@ -49,7 +50,7 @@ export default function Editor({ onAI }: { onAI: () => void }) {
   const touched = useRef(false);
   const items = h.doc.items;
   const item = items.find(i => i.id === selected);
-  const shown = items.filter(i => !i.hidden);
+  const shown = visible(items);
   const field = MODES.find(m => m[0] === mode)![2];
 
   useEffect(() => {
@@ -73,6 +74,14 @@ export default function Editor({ onAI }: { onAI: () => void }) {
   const open = (f?: File) => f?.text().then(t => { save(parse(t).items); setSelected(null); setFit(n => n + 1); setError(""); }).catch(fail("Open failed"));
   const add = (i: Item) => { save([...items, i]); setSelected(i.id); };
 
+  const draw = (parent?: string): React.ReactNode => childrenOf(items, parent).filter(i => !i.hidden).map(i =>
+    <mesh key={i.id} ref={i.id === selected ? setMesh : undefined} geometry={geometryOf(i)} castShadow receiveShadow
+      position={i.position} rotation={rad(i.rotation)} scale={i.scale}
+      onClick={e => { e.stopPropagation(); if (e.delta < 8) setSelected(i.id); }}>
+      <meshPhysicalMaterial {...materialProps(i)} {...(i.id === selected ? { emissive: "#7a4a00", emissiveIntensity: 1 } : {})} />
+      {draw(i.id)}
+    </mesh>);
+
   return <div className="ed" dir="ltr">
     <header>
       <button onClick={() => change(undo)} disabled={!h.past.length}>Undo</button>
@@ -85,7 +94,7 @@ export default function Editor({ onAI }: { onAI: () => void }) {
       <button onClick={() => shooter.current?.frame()} disabled={!items.length}>Fit</button>
       <button onClick={() => picture("photo")} disabled={!items.length}>Photo</button>
       <button onClick={() => picture("review")} disabled={!items.length}>4 views</button>
-      {(["glb", "obj", "stl"] as Format[]).map(f => <button key={f} disabled={!items.length} onClick={() => exportModel(shown, f).catch(fail("Export failed"))}>{f.toUpperCase()}</button>)}
+      {(["glb", "obj", "stl"] as Format[]).map(f => <button key={f} disabled={!items.length} onClick={() => exportModel(items, f).catch(fail("Export failed"))}>{f.toUpperCase()}</button>)}
       <button onClick={onAI}>From photos</button>
     </header>
     {error && <p role="alert">{error}</p>}
@@ -99,13 +108,9 @@ export default function Editor({ onAI }: { onAI: () => void }) {
         <Capture api={shooter} />
         {look === "edit" && <group userData={{ helper: true }}><Grid infiniteGrid cellSize={0.25} sectionSize={1} cellColor="#3a3f47" sectionColor="#59606b" fadeDistance={30} position={[0, -0.001, 0]} /></group>}
         <group name="model">
-        {shown.map(i => <mesh key={i.id} ref={i.id === selected ? setMesh : undefined} geometry={geometryOf(i)} castShadow receiveShadow
-          position={i.position} rotation={rad(i.rotation)} scale={i.scale}
-          onClick={e => { e.stopPropagation(); if (e.delta < 8) setSelected(i.id); }}>
-          <meshPhysicalMaterial {...materialProps(i)} {...(i.id === selected ? { emissive: "#7a4a00", emissiveIntensity: 1 } : {})} />
-        </mesh>)}
+        {draw()}
         </group>
-        {item && !item.hidden && !item.locked && mesh && <TransformControls object={mesh} mode={mode} size={1.3}
+        {item && shown.includes(item) && !item.locked && mesh && <TransformControls object={mesh} mode={mode} size={1.3}
           translationSnap={snap ? 0.25 : null} rotationSnap={snap ? Math.PI / 12 : null} scaleSnap={snap ? 0.25 : null}
           onMouseDown={() => { dragging.current = true; }}
           onMouseUp={() => {
@@ -122,6 +127,10 @@ export default function Editor({ onAI }: { onAI: () => void }) {
         <input key={i.name} aria-label="Name" defaultValue={i.name} style={{ flex: 1, minWidth: 0 }} onBlur={e => { const name = e.target.value.trim(); if (name && name !== i.name) set(i.id, { name }); }} />
         <button onClick={() => set(i.id, { hidden: !i.hidden })}>{i.hidden ? "Show" : "Hide"}</button>
         <button onClick={() => set(i.id, { locked: !i.locked })}>{i.locked ? "Unlock" : "Lock"}</button>
+        <select aria-label="Parent" value={i.parent ?? ""} disabled={i.locked} onChange={e => { try { save(reparent(items, i.id, e.target.value || undefined)); setError(""); } catch (x) { fail("Parent")(x as Error); } }}>
+          <option value="">No parent</option>
+          {items.filter(p => !isInside(items, p, i.id)).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
       </li>)}
     </ul>}
     <footer>
@@ -137,7 +146,7 @@ export default function Editor({ onAI }: { onAI: () => void }) {
         <div className="row">
           <input type="color" aria-label="Color" value={item.color} onChange={e => patch({ color: e.target.value })} />
           <button onClick={() => add({ ...item, id: create(item.kind, items.length).id, name: item.name + " copy", position: [item.position[0] + 0.5, item.position[1], item.position[2]] })}>Duplicate</button>
-          <button onClick={() => { save(items.filter(i => i.id !== item.id)); setSelected(null); }}>Delete</button>
+          <button onClick={() => { try { save(remove(items, item.id)); setSelected(null); } catch (e) { fail("Delete failed")(e as Error); } }}>Delete</button>
           <button onClick={() => setSelected(null)}>Done</button>
         </div>
       </> : <div className="row">
