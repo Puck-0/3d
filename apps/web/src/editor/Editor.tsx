@@ -4,7 +4,7 @@ import { load, KEY } from "./storage";
 import { ScenePanel } from "./ScenePanel";
 import { Inspector } from "./Inspector";
 import { Scrub } from "./Scrub";
-import { Box, Circle, Cone, Cylinder, Torus, Square } from "lucide-react";
+import { Box, Circle, Cone, Cylinder, Torus, Square, SlidersHorizontal } from "lucide-react";
 import { Parts } from "./Parts";
 import { useEffect, useRef, useState } from "react";
 import { Canvas } from "@react-three/fiber";
@@ -135,7 +135,7 @@ export default function Editor({ onAI }: { onAI: () => void }) {
       <button onClick={() => change(redo)} disabled={!h.future.length}>Redo</button>
       <button onClick={() => shooter.current?.frame()} disabled={!items.length}>Fit</button>
       <button aria-pressed={outline} onClick={() => setOutline(!outline)}>Scene</button>
-      <button aria-pressed={props} disabled={!item} onClick={() => setProps(!props)}>Properties</button>
+      <button aria-pressed={props} disabled={!item} aria-label="Properties" title="Properties" onClick={() => setProps(!props)}><SlidersHorizontal size={18} /></button>
     </header>
     <nav className="tabs" aria-label="Workspace">
       {WORKSPACES.map(w => <button key={w} aria-current={ws === w ? "page" : undefined} onClick={() => go(w)}>{w}</button>)}
