@@ -23,13 +23,13 @@ export function clampedKnots(count: number, degree: number) {
 /** Validates a control grid from a script. Degrees are lowered when a direction has too few points. */
 export function makeSurface(points: number[][][], degreeU = 3, degreeV = 3): Surface {
   if (!Array.isArray(points) || points.length < 2 || !Array.isArray(points[0]) || points[0].length < 2)
-    throw new Error("nurbs: يلزم صفان على الأقل وفي كل صف نقطتان على الأقل");
+    throw new Error("nurbs: needs at least 2 rows of at least 2 points");
   const cols = points[0].length;
   for (const row of points) {
-    if (!Array.isArray(row) || row.length !== cols) throw new Error("nurbs: يجب أن تتساوى أعداد النقاط في كل الصفوف");
+    if (!Array.isArray(row) || row.length !== cols) throw new Error("nurbs: every row needs the same number of points");
     for (const p of row) {
-      if (!Array.isArray(p) || p.length < 3 || !p.every(Number.isFinite)) throw new Error("nurbs: كل نقطة [x,y,z] أو [x,y,z,وزن]");
-      if (p.length > 3 && !(p[3] > 0)) throw new Error("nurbs: الوزن يجب أن يكون موجبًا");
+      if (!Array.isArray(p) || p.length < 3 || !p.every(Number.isFinite)) throw new Error("nurbs: each point is [x,y,z] or [x,y,z,weight]");
+      if (p.length > 3 && !(p[3] > 0)) throw new Error("nurbs: weights must be positive");
     }
   }
   const fit = (d: number, n: number) => Math.max(1, Math.min(Math.round(d) || 1, n - 1, 7));
@@ -236,7 +236,7 @@ export function thicken(mesh: Mesh, thickness: number): Mesh {
     const tri = mesh.index.slice(t, t + 3), [a, b, c] = tri.map(i => remap[i]);
     if (a === b || b === c || a === c) continue;
     const before = cross(sub(P[b], P[a]), sub(P[c], P[a])), after = cross(sub(inner[b], inner[a]), sub(inner[c], inner[a]));
-    if (dot(before, after) < 0) throw new Error("nurbs: السماكة أكبر من نصف قطر انحناء السطح فيتقاطع مع نفسه. قلّلها");
+    if (dot(before, after) < 0) throw new Error("nurbs: the thickness is larger than the surface's bend radius, so it crosses itself. Reduce it");
     index.push(...tri, tri[0] + count, tri[2] + count, tri[1] + count);
     for (let k = 0; k < 3; k++) edges.set(`${remap[tri[k]]}>${remap[tri[(k + 1) % 3]]}`, [tri[k], tri[(k + 1) % 3]]);
   }

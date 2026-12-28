@@ -16,19 +16,19 @@ page.setDefaultTimeout(600000);
 page.on("pageerror", e => console.error("page error:", e.message));
 await page.addInitScript(code => { localStorage.clear(); localStorage.setItem("studio.code", code); }, readFileSync(file, "utf8"));
 await page.goto(process.env.APP_URL || "http://localhost:4173");
-await page.getByRole("button", { name: "توليد بالكود" }).click();
+await page.getByRole("button", { name: "Code", exact: true }).click();
 const started = Date.now();
-await page.getByRole("button", { name: "تشغيل" }).click();
+await page.getByRole("button", { name: "Run" }).click();
 const dialog = page.getByRole("dialog");
 await Promise.race([
   dialog.waitFor({ state: "hidden" }),
-  page.waitForFunction(() => { const t = document.querySelector('[role=status]')?.textContent; return t && !t.startsWith("جارٍ"); }),
+  page.waitForFunction(() => { const t = document.querySelector('[role=status]')?.textContent; return t && !t.startsWith("Running"); }),
 ]);
 if (await dialog.isVisible()) { console.error("script failed:", await page.getByRole("status").textContent()); await browser.close(); process.exit(1); }
 await page.waitForTimeout(1500);
 console.log(`built in ${((Date.now() - started) / 1000).toFixed(1)}s`);
 await page.screenshot({ path: `${out}/app.png` });
-for (const [button, name] of [["4 زوايا", "review"], ["صورة", "photo"]]) {
+for (const [button, name] of [["4 views", "review"], ["Photo", "photo"]]) {
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: button }).click()]);
   await download.saveAs(`${out}/${name}.png`);
 }

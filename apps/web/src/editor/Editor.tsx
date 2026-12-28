@@ -13,11 +13,11 @@ const KEY = "studio.scene.v1";
 const rad = (v: Vec) => v.map(THREE.MathUtils.degToRad) as Vec;
 const round = (n: number) => Math.round(n * 1000) / 1000;
 type Mode = "translate" | "rotate" | "scale";
-const MODES: [Mode, string, "position" | "rotation" | "scale"][] = [["translate", "تحريك", "position"], ["rotate", "تدوير", "rotation"], ["scale", "المقاس", "scale"]];
+const MODES: [Mode, string, "position" | "rotation" | "scale"][] = [["translate", "Move", "position"], ["rotate", "Rotate", "rotation"], ["scale", "Scale", "scale"]];
 
 function load(): { h: History; error: string } {
   try { return { h: { ...empty(), doc: parse(localStorage.getItem(KEY)) }, error: "" }; }
-  catch { return { h: empty(), error: "تعذّرت قراءة المشروع المحفوظ. لن يُستبدل حتى تضيف أو تعدّل شيئًا." }; }
+  catch { return { h: empty(), error: "Could not read the saved project. It will not be overwritten until you add or change something." }; }
 }
 
 // Commits on blur or Enter, so typing "-" or "1." is not overwritten.
@@ -48,7 +48,7 @@ export default function Editor({ onAI }: { onAI: () => void }) {
   useEffect(() => {
     if (!touched.current) return;
     try { localStorage.setItem(KEY, JSON.stringify(h.doc)); setError(""); }
-    catch { setError("تعذّر الحفظ: مساحة التخزين ممتلئة."); }
+    catch { setError("Could not save: storage is full."); }
   }, [h.doc]);
 
   // Frame the model after it is generated (and once on load).
@@ -58,23 +58,23 @@ export default function Editor({ onAI }: { onAI: () => void }) {
   }, [fit]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fail = (what: string) => (e: Error) => { if (e.name !== "AbortError") setError(`${what}: ${e.message}`); };
-  const picture = (kind: "photo" | "review") => shooter.current?.[kind]().then(b => saveFile(b, `${kind}.png`, "image/png")).catch(fail("تعذّر التصوير"));
+  const picture = (kind: "photo" | "review") => shooter.current?.[kind]().then(b => saveFile(b, `${kind}.png`, "image/png")).catch(fail("Capture failed"));
   const change = (f: (h: History) => History) => { touched.current = true; setH(f); };
   const save = (next: Item[]) => change(x => commit(x, next));
   const patch = (p: Partial<Item>) => save(items.map(i => i.id === selected ? { ...i, ...p } : i));
   const add = (i: Item) => { save([...items, i]); setSelected(i.id); };
 
-  return <div className="ed" dir="rtl">
+  return <div className="ed" dir="ltr">
     <header>
-      <button onClick={() => change(undo)} disabled={!h.past.length}>تراجع</button>
-      <button onClick={() => change(redo)} disabled={!h.future.length}>إعادة</button>
-      <button onClick={() => setCoding(true)}>توليد بالكود</button>
+      <button onClick={() => change(undo)} disabled={!h.past.length}>Undo</button>
+      <button onClick={() => change(redo)} disabled={!h.future.length}>Redo</button>
+      <button onClick={() => setCoding(true)}>Code</button>
       <button onClick={() => setLook(l => l === "edit" ? "dark" : l === "dark" ? "light" : "edit")}>{LOOKS[look].name}</button>
-      <button onClick={() => shooter.current?.frame()} disabled={!items.length}>توسيط</button>
-      <button onClick={() => picture("photo")} disabled={!items.length}>صورة</button>
-      <button onClick={() => picture("review")} disabled={!items.length}>4 زوايا</button>
-      {(["glb", "obj", "stl"] as Format[]).map(f => <button key={f} disabled={!items.length} onClick={() => exportModel(items, f).catch(fail("فشل التصدير"))}>{f.toUpperCase()}</button>)}
-      <button onClick={onAI}>من الصور</button>
+      <button onClick={() => shooter.current?.frame()} disabled={!items.length}>Fit</button>
+      <button onClick={() => picture("photo")} disabled={!items.length}>Photo</button>
+      <button onClick={() => picture("review")} disabled={!items.length}>4 views</button>
+      {(["glb", "obj", "stl"] as Format[]).map(f => <button key={f} disabled={!items.length} onClick={() => exportModel(items, f).catch(fail("Export failed"))}>{f.toUpperCase()}</button>)}
+      <button onClick={onAI}>From photos</button>
     </header>
     {error && <p role="alert">{error}</p>}
     {coding && <CodePanel onClose={() => setCoding(false)} onDone={(parts, replace) => {
@@ -108,17 +108,17 @@ export default function Editor({ onAI }: { onAI: () => void }) {
       {item ? <>
         <div className="row">
           {MODES.map(([m, label]) => <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)}>{label}</button>)}
-          <button aria-pressed={snap} onClick={() => setSnap(!snap)}>التقاط</button>
+          <button aria-pressed={snap} onClick={() => setSnap(!snap)}>Snap</button>
         </div>
         <div className="row" dir="ltr">
           {(["X", "Y", "Z"] as const).map((axis, k) => <label key={item.id + field + axis}>{axis}
             <Num value={item[field][k]} onSet={n => { const v = [...item[field]] as Vec; v[k] = n; patch({ [field]: v }); }} /></label>)}
         </div>
         <div className="row">
-          <input type="color" aria-label="اللون" value={item.color} onChange={e => patch({ color: e.target.value })} />
-          <button onClick={() => add({ ...item, id: create(item.kind, items.length).id, name: item.name + " نسخة", position: [item.position[0] + 0.5, item.position[1], item.position[2]] })}>تكرار</button>
-          <button onClick={() => { save(items.filter(i => i.id !== item.id)); setSelected(null); }}>حذف</button>
-          <button onClick={() => setSelected(null)}>تم</button>
+          <input type="color" aria-label="Color" value={item.color} onChange={e => patch({ color: e.target.value })} />
+          <button onClick={() => add({ ...item, id: create(item.kind, items.length).id, name: item.name + " copy", position: [item.position[0] + 0.5, item.position[1], item.position[2]] })}>Duplicate</button>
+          <button onClick={() => { save(items.filter(i => i.id !== item.id)); setSelected(null); }}>Delete</button>
+          <button onClick={() => setSelected(null)}>Done</button>
         </div>
       </> : <div className="row">
         {(["box", "sphere", "cylinder", "cone", "torus", "plane"] as Kind[]).map(k => <button key={k} onClick={() => add(create(k, items.length + 1))}>{NAMES[k]}</button>)}

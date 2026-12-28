@@ -6,8 +6,8 @@ export type Item = { id: string; kind: Kind; name: string; position: Vec; rotati
 export type Doc = { version: 1; items: Item[] };
 export type History = { past: Doc[]; doc: Doc; future: Doc[] };
 
-export const NAMES: Record<Kind, string> = { box: "مكعب", sphere: "كرة", cylinder: "أسطوانة", cone: "مخروط", torus: "حلقة", plane: "سطح", rbox: "صندوق ناعم", lathe: "خراطة", tube: "أنبوب", extrude: "بثق", loft: "سطح منحنٍ",
-  skin: "هيكل منحوت", prism: "منشور", sweep: "كنس", subd: "سطح مقسّم", hull: "غلاف", bool: "مركّب", mirror: "مرآة", radial: "تكرار دائري", drape: "خط سطحي", nurbs: "سطح NURBS" };
+export const NAMES: Record<Kind, string> = { box: "Cube", sphere: "Sphere", cylinder: "Cylinder", cone: "Cone", torus: "Torus", plane: "Plane", rbox: "Rounded box", lathe: "Lathe", tube: "Tube", extrude: "Extrusion", loft: "Loft",
+  skin: "Skin", prism: "Prism", sweep: "Sweep", subd: "Subdivision", hull: "Hull", bool: "Boolean", mirror: "Mirror", radial: "Radial", drape: "Surface line", nurbs: "NURBS surface" };
 export const empty = (): History => ({ past: [], doc: { version: 1, items: [] }, future: [] });
 export const commit = (h: History, items: Item[]): History => ({ past: [...h.past, h.doc].slice(-100), doc: { version: 1, items }, future: [] });
 export const undo = (h: History): History => h.past.length ? { past: h.past.slice(0, -1), doc: h.past[h.past.length - 1], future: [h.doc, ...h.future] } : h;
@@ -18,6 +18,6 @@ export function parse(text: string | null): Doc {
   const vec = (v: unknown) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
   const d = JSON.parse(text ?? '{"version":1,"items":[]}');
   if (d?.version !== 1 || !Array.isArray(d.items) || !d.items.every((i: Item) => i.kind in NAMES && vec(i.position) && vec(i.rotation) && vec(i.scale)))
-    throw new Error("ملف مشروع غير صالح");
+    throw new Error("Invalid project file");
   return d;
 }

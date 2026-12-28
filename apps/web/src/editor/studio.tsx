@@ -6,9 +6,9 @@ import * as THREE from "three";
 
 export type Look = "edit" | "dark" | "light";
 export const LOOKS: Record<Look, { name: string; background: string }> = {
-  edit: { name: "تحرير", background: "#23262b" },
-  dark: { name: "استوديو داكن", background: "#2b2d31" },
-  light: { name: "استوديو فاتح", background: "#eceef0" },
+  edit: { name: "Edit view", background: "#23262b" },
+  dark: { name: "Dark studio", background: "#2b2d31" },
+  light: { name: "Light studio", background: "#eceef0" },
 };
 
 /** A room of soft boxes: long bright strips are what give glossy paint its flowing reflections. */
@@ -106,7 +106,7 @@ export function Capture({ api }: { api: MutableRefObject<Shooter | null> }) {
       gl.setPixelRatio(ratio); gl.setSize(size.x, size.y, false);
       cam.aspect = keep.aspect; cam.position.copy(keep.position); cam.quaternion.copy(keep.quaternion); cam.updateProjectionMatrix();
       gl.render(scene, cam);
-      return new Promise<Blob>((ok, fail) => out.toBlob(b => b ? ok(b) : fail(new Error("تعذّر إنشاء الصورة")), "image/png"));
+      return new Promise<Blob>((ok, fail) => out.toBlob(b => b ? ok(b) : fail(new Error("Could not create the image")), "image/png"));
     };
     api.current = {
       frame() {

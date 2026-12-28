@@ -173,9 +173,9 @@ const earcut = (outline: P[]) => THREE.ShapeUtils.triangulateShape(outline.map(p
  * around the right side (z = half width) to the top centre. Mirrored to the left side automatically.
  */
 function skin(sections: [number, P[]][]) {
-  if (!Array.isArray(sections) || sections.length < 2) throw new Error("skin: يلزم مقطعان على الأقل");
+  if (!Array.isArray(sections) || sections.length < 2) throw new Error("skin: needs at least two sections");
   const sorted = [...sections].sort((a, b) => a[0] - b[0]), count = sorted[0][1].length;
-  if (count < 3 || sorted.some(s => s[1].length !== count)) throw new Error("skin: يجب أن تتساوى نقاط كل المقاطع (3 على الأقل)");
+  if (count < 3 || sorted.some(s => s[1].length !== count)) throw new Error("skin: every section needs the same number of points (at least 3)");
   const xs = sorted.map(s => s[0]);
   const along = Math.min(240, Math.max(24, (sorted.length - 1) * 18)), per = Math.max(3, Math.min(12, Math.round(96 / (count - 1))));
   const splines = Array.from({ length: count }, (_, i) => [0, 1].map(k => fair(xs, sorted.map(s => s[1][i][k]))));
@@ -195,7 +195,7 @@ function skin(sections: [number, P[]][]) {
 /** Flat outline pushed along an axis: the cutting tool for windows, vents and openings. */
 function prism(axis: string, points: P[], from: number, to: number) {
   const outline = cleanOutline(points);
-  if (outline.length < 3 || from === to) throw new Error("prism: يلزم 3 نقاط على الأقل وسماكة غير صفرية");
+  if (outline.length < 3 || from === to) throw new Error("prism: needs at least 3 points and a non-zero depth");
   const at = (p: P, d: number) => axis === "x" ? new THREE.Vector3(d, p[1], p[0]) : axis === "y" ? new THREE.Vector3(p[0], d, p[1]) : new THREE.Vector3(p[0], p[1], d);
   const tris = earcut(outline);
   return rings([outline.map(p => at(p, from)), outline.map(p => at(p, to))], () => tris);
@@ -204,7 +204,7 @@ function prism(axis: string, points: P[], from: number, to: number) {
 /** Closed 2D profile [right, up] carried along a path; end_scale tapers it. */
 function sweep(path: P[], points: P[], endScale: number) {
   const profile = cleanOutline(points);
-  if (path.length < 2 || profile.length < 3) throw new Error("sweep: مسار بنقطتين ومقطع بثلاث نقاط على الأقل");
+  if (path.length < 2 || profile.length < 3) throw new Error("sweep: needs a path of 2+ points and a profile of 3+ points");
   const curve = new THREE.CatmullRomCurve3(path.map(v3), false, "centripetal");
   const rows = Math.min(240, (path.length - 1) * 20), up = new THREE.Vector3(0, 1, 0);
   let right = new THREE.Vector3(0, 0, 1);
@@ -240,7 +240,7 @@ function tube(path: P[], r0: number, r1: number, sides = 24, cap = 5, perPoint =
 /** Catmull-Clark subdivision of a low-poly cage; `creases` are vertex pairs that stay sharp. */
 function subdivide(vertices: P[], faces: number[][], creases: number[][], levels: number) {
   let V = vertices.map(v3), F = faces.map(f => f.map(i => Math.round(i)));
-  if (F.some(f => f.length < 3 || f.some(i => !V[i]))) throw new Error("subd: وجه غير صالح");
+  if (F.some(f => f.length < 3 || f.some(i => !V[i]))) throw new Error("subd: invalid face");
   const key = (a: number, b: number) => a < b ? `${a}_${b}` : `${b}_${a}`;
   let sharp = new Set(creases.map(([a, b]) => key(Math.round(a), Math.round(b))));
   for (let level = 0; level < levels; level++) {
@@ -301,7 +301,7 @@ function placed(n: Node, build: Build) {
 }
 
 function toManifold(g: THREE.BufferGeometry): Manifold {
-  if (!wasm) throw new Error("محرك الهندسة لم يكتمل تحميله");
+  if (!wasm) throw new Error("The geometry engine is still loading");
   const w = weld(g); // also restores outward faces after mirroring
   const mesh = new wasm.Mesh({ numProp: 3, vertProperties: new Float32Array(w.getAttribute("position").array), triVerts: new Uint32Array(w.index!.array) });
   mesh.merge();
@@ -327,7 +327,7 @@ function boolean(op: string, a: Node, b: Node, build: Build) {
     made.push(out);
     return fromManifold(out);
   } catch (e) {
-    throw new Error(`${op}: تعذّرت العملية (${a.kind} مع ${b.kind}): ${(e as Error).message}`);
+    throw new Error(`${op}: operation failed (${a.kind} with ${b.kind}): ${(e as Error).message}`);
   } finally {
     made.forEach(m => m.delete());
   }
@@ -355,7 +355,7 @@ function drape(target: Node, path: P[], radius: number, build: Build) {
   const points = curve.getSpacedPoints(n).map(p => bvh.closestPointToPoint(p)!.point.clone());
   const distinct: THREE.Vector3[] = [];
   for (const p of points) if (!distinct.length || p.distanceTo(distinct[distinct.length - 1]) > radius * 0.5) distinct.push(p);
-  if (distinct.length < 2) throw new Error("drape: المسار لا يقع على السطح");
+  if (distinct.length < 2) throw new Error("drape: the path does not lie on the surface");
   return tube(distinct.map(p => p.toArray()), radius, radius, 8, 2, 2); // thin line: few triangles are enough
 }
 
@@ -381,7 +381,7 @@ export function buildAdvanced({ kind, params: p }: Node, build: Build): THREE.Bu
     case "tube": return tube(a[0], a[1], a[2]);
     case "subd": return subdivide(a[0], a[1], a[2], a[3]);
     case "hull": {
-      if (a[0].length < 4) throw new Error("hull: يلزم 4 نقاط على الأقل");
+      if (a[0].length < 4) throw new Error("hull: needs at least 4 points");
       const m = wasm!.Manifold.hull(a[0]);
       try { return fromManifold(m); } finally { m.delete(); }
     }

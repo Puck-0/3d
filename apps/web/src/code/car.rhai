@@ -1,10 +1,10 @@
-// سيارة حلبات خارقة من تصميم أصلي، مصنوعة بالكود وحده. المقدمة نحو +X، والأمتار هي الوحدة.
+// An original track supercar built from code only. Front is +X, units are metres.
 let GREEN = "#0d5a34";
 let GOLD = "#d0a85c";
 
 fn black(id) { plastic(id, "#0b0c0e", 0.55); }
 
-// عجلة كاملة: إطار ومحور وبرامق وقرص مكابح وملقط. s = جهة العجلة
+// A complete wheel: tyre, hub, spokes, brake disc and caliper. s = wheel side
 fn wheel(cx, cy, cz, s, R, gold) {
   let w = 0.16;
   let tire = lathe([cx, cy, cz], [[R*0.71,-w*0.95],[R*0.86,-w*1.06],[R*0.96,-w*0.98],[R,-w*0.72],[R,w*0.72],[R*0.96,w*0.98],[R*0.86,w*1.06],[R*0.71,w*0.95],[R*0.71,-w*0.95]]);
@@ -32,7 +32,7 @@ fn wheel(cx, cy, cz, s, R, gold) {
   let caliper = prism("z", outer + inner, cz + s*0.012, cz + s*0.07); paint(caliper, "#c8161d");
 }
 
-// ===== الهيكل السفلي: 7 نقاط لكل مقطع، والنقطة الرابعة حافة الكتف الحادة =====
+// ===== Lower body: 7 points per section, the fourth is the sharp shoulder =====
 fn section(x, low, w, side, top, wt, deck, mid) {
   [x, [[low,0.0],[low,w*0.86],[low+0.1,w*0.985],[side,w,1],[top,wt],[deck,wt*0.52],[mid,0.0]]]
 }
@@ -50,20 +50,20 @@ let body = skin([0,0,0], [
 ]);
 paint(body, GREEN);
 
-// أقواس العجلات
+// Wheel arches
 for x in [1.36, -1.30] {
   for s in [-1.0, 1.0] {
     let well = cylinder([x, 0.37, s*0.86, 0.445, 0.66]); rotate(well, [90,0,0]); cut(body, well);
   }
 }
-// فتحة التبريد الأمامية والفتحتان الجانبيتان: قطع معتمة داخل الهيكل
+// Front intake and side intakes: dark pieces inset in the body
 black(inset(body, prism("x", smooth([[-0.46,0.25,1],[0.46,0.25,1],[0.38,0.40],[-0.38,0.40]], 5), 2.12, 2.6)));
 for s in [-1.0, 1.0] {
   black(inset(body, prism("x", [[s*0.53,0.26],[s*0.78,0.27],[s*0.71,0.37],[s*0.56,0.39]], 2.08, 2.6)));
-  // مأخذ الهواء خلف الباب
+  // Air intake behind the door
   black(inset(body, prism("z", smooth([[-0.62,0.50,1],[-0.48,0.73],[-0.84,0.71],[-0.82,0.52]], 5), s*0.80, s*1.2)));
 }
-// فتحتا غطاء المحرك الأمامي
+// Front hood vents
 for s in [-1.0, 1.0] {
   let vent = inset(body, prism("y", smooth([[1.22,s*0.12],[1.72,s*0.17],[1.66,s*0.40],[1.26,s*0.36]], 5), 0.55, 1.1));
   carbon(vent);
@@ -73,7 +73,7 @@ for s in [-1.0, 1.0] {
     let slat = drape(vent, [[x,y,s*0.155],[x+0.01,y,s*0.355]], 0.008); black(slat);
   }
 }
-// المصابيح الأمامية
+// Headlights
 for s in [-1.0, 1.0] {
   let lens = inset(body, prism("y", smooth([[1.70,s*0.60],[1.90,s*0.54],[2.17,s*0.58],[2.14,s*0.70],[1.88,s*0.74]], 6), 0.40, 1.0));
   glass(lens, "#0c1014");
@@ -82,7 +82,7 @@ for s in [-1.0, 1.0] {
   let eye = drape(lens, [[1.90,0.69,s*0.62],[2.02,0.63,s*0.62]], 0.026); chrome(eye);
 }
 
-// ===== المقصورة والزجاج =====
+// ===== Cabin and glass =====
 fn roofline(x, w, top) {
   let h = top - 0.76;
   [x, [[0.70,0.0],[0.70,w],[0.76 + h*0.28, w*0.975],[0.76 + h*0.74, w*0.84],[0.76 + h*0.95, w*0.62],[top, w*0.32],[top+0.008,0.0]]]
@@ -102,7 +102,7 @@ for s in [-1.0, 1.0] {
   glass(side, "#070a0f");
   let pillar = drape(side, [[-0.30,0.90,s*0.70],[-0.34,1.05,s*0.68],[-0.40,1.21,s*0.56]], 0.02); black(pillar);
 }
-// فتحات السقف
+// Roof ribs
 for s in [-1.0, 1.0] {
   for k in 0..3 {
     let z = s*(0.10 + k.to_float()*0.065);
@@ -110,19 +110,19 @@ for s in [-1.0, 1.0] {
   }
 }
 
-// ===== خطوط الأبواب والمقابض =====
+// ===== Door lines and handles =====
 for s in [-1.0, 1.0] {
   let door = drape(body, [[0.78,0.84,s*0.89],[0.86,0.62,s*0.90],[0.76,0.38,s*0.89],[0.55,0.33,s*0.89],[-0.25,0.33,s*0.88],[-0.42,0.45,s*0.89],[-0.48,0.66,s*0.90],[-0.44,0.82,s*0.88]], 0.0045);
   black(door);
   let handle = drape(body, [[-0.34,0.76,s*0.90],[-0.14,0.765,s*0.89]], 0.014); chrome(handle);
   let stripe = drape(body, [[0.82,0.335,s*0.89],[0.3,0.325,s*0.88],[-0.2,0.325,s*0.88],[-0.66,0.34,s*0.90]], 0.012); metal(stripe, GOLD, 0.3);
-  // المرآة
+  // Mirror
   let arm = sweep([[0.66,0.90,s*0.70],[0.66,0.96,s*0.84],[0.64,0.99,s*0.95]], [[-0.035,-0.008],[0.035,-0.008],[0.035,0.008],[-0.035,0.008]], 0.8); black(arm);
   let cup = skin([0, 0, s*0.99], [[0.53,[[0.99,0.0],[0.985,0.10],[1.03,0.125],[1.08,0.10],[1.09,0.0]]],[0.64,[[0.97,0.0],[0.975,0.11],[1.035,0.135],[1.09,0.11],[1.10,0.0]]],[0.74,[[1.01,0.0],[1.015,0.04],[1.035,0.05],[1.055,0.04],[1.06,0.0]]]]);
   carbon(cup);
 }
 
-// ===== الانسيابية: الشفرة الأمامية والعتبات والحراشف =====
+// ===== Aero: front splitter, side skirts and fins =====
 let splitter = prism("y", smooth([[2.44,-0.52],[2.44,0.52],[2.27,0.83],[1.85,0.95,1],[1.84,-0.95,1],[2.27,-0.83]], 6), 0.155, 0.19);
 carbon(splitter);
 for s in [-1.0, 1.0] {
@@ -146,7 +146,7 @@ for s in [-1.0, 1.0] {
   }
 }
 
-// بطانة أقواس العجلات
+// Wheel arches
 for x in [1.36, -1.30] {
   for s in [-1.0, 1.0] {
     let arc = [];
@@ -158,7 +158,7 @@ for x in [1.36, -1.30] {
   }
 }
 
-// قلب الهيكل المعتم، حتى لا يُرى ما وراء الفتحات
+// Dark core, so nothing shows through the openings
 for x in [1.36, -1.30] {
   let core = rbox([x, 0.42, 0.0, 0.8, 0.34, 1.06, 0.05]); black(core);
 }
@@ -167,7 +167,7 @@ for k in 0..3 {
   let bar = drape(body, [[2.34,y,-0.40],[2.37,y,0.0],[2.34,y,0.40]], 0.005); metal(bar, "#4a4e55", 0.4);
 }
 
-// ===== المؤخرة =====
+// ===== Rear =====
 black(rbox([-2.22, 0.56, 0.0, 0.10, 0.24, 1.42, 0.03]));
 let tail = drape(body, [[-2.26,0.80,-0.70],[-2.27,0.80,-0.3],[-2.27,0.80,0.3],[-2.26,0.80,0.70]], 0.022);
 light(tail, "#ff1a22", 1.6);
@@ -181,7 +181,7 @@ for s in [-1.0, 1.0] {
   let soot = cylinder([-2.25, 0.46, s*0.11, 0.063, 0.02]); black(soot); rotate(soot, [0,0,90]);
 }
 
-// الجناح الخلفي بحامليه المعلّقين من الأعلى
+// Rear wing with top-mounted supports
 let blade = smooth([[-1.90,1.355],[-2.02,1.385],[-2.22,1.385],[-2.34,1.425,1],[-2.20,1.345],[-2.02,1.325]], 6);
 carbon(prism("z", blade, -0.95, 0.95));
 for s in [-1.0, 1.0] {
@@ -192,7 +192,7 @@ for s in [-1.0, 1.0] {
   metal(neck, "#24272b", 0.35);
 }
 
-// ===== العجلات =====
+// ===== Wheels =====
 for s in [-1.0, 1.0] {
   wheel(1.36, 0.365, s*0.83, s, 0.365, GOLD);
   wheel(-1.30, 0.385, s*0.84, s, 0.385, GOLD);

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import wasmUrl from "./engine.wasm?url";
-import { runScript, GUIDE, EXAMPLE, CAR } from "./run";
+import { runScript, GUIDE, EXAMPLE, CAR, SURFACES } from "./run";
 import type { Item } from "../editor/doc";
 import { geometryOf } from "../editor/geo";
 
@@ -11,11 +11,11 @@ export default function CodePanel({ onDone, onClose }: { onDone: (items: Item[],
   const update = (c: string) => { setCode(c); try { localStorage.setItem("studio.code", c); } catch { /* draft only */ } };
 
   async function run(replace: boolean) {
-    setNote("جارٍ التنفيذ…");
+    setNote("Running…");
     await new Promise(r => setTimeout(r, 30)); // let the message appear before the heavy work
     try {
       const items = await runScript(await (await fetch(wasmUrl)).arrayBuffer(), code);
-      if (!items.length) return setNote("لم تُنشئ الشيفرة أي جزء.");
+      if (!items.length) return setNote("The script created no parts.");
       // Build every part now, so a bad one is reported here instead of breaking the view.
       for (const i of items) {
         try { geometryOf(i); } catch (e) { throw new Error(`${i.name}: ${(e as Error).message}`); }
@@ -25,16 +25,16 @@ export default function CodePanel({ onDone, onClose }: { onDone: (items: Item[],
   }
   async function copy(improve: boolean) {
     const text = improve
-      ? `${GUIDE}\n\nهذه شيفرتي الحالية، وأرفقت صورة من 4 زوايا لنتيجتها. قارنها بالمطلوب (${idea || "مجسم واقعي"}) واذكر العيوب ثم أعد الشيفرة كاملة محسّنة:\n\n${code}${note ? `\n\nآخر خطأ: ${note}` : ""}`
-      : `${GUIDE}\n\nالمطلوب: ${idea || "سيارة حلبات خارقة بتصميم أصلي"}`;
-    try { await navigator.clipboard.writeText(text); setNote("نُسخ. الصقه في أي مساعد ذكي، ثم الصق الشيفرة الناتجة هنا."); }
-    catch { update(text); setNote("تعذّر النسخ التلقائي. انسخ النص من المربع."); }
+      ? `${GUIDE}\n\nThis is my current script, with a 4-view picture of its result attached. Compare it with the goal (${idea || "a realistic model"}), list the flaws, then return the full improved script:\n\n${code}${note ? `\n\nLast error: ${note}` : ""}`
+      : `${GUIDE}\n\nGoal: ${idea || "an original track-focused supercar"}`;
+    try { await navigator.clipboard.writeText(text); setNote("Copied. Paste it into any AI assistant, then paste the script it returns here."); }
+    catch { update(text); setNote("Automatic copy failed. Copy the text from the box."); }
   }
 
-  return <div className="code" role="dialog" aria-label="التوليد بالكود">
-    <div className="row"><input value={idea} onChange={e => setIdea(e.target.value)} placeholder="صف المجسم" /><button onClick={() => copy(false)}>طلب جديد</button><button onClick={() => copy(true)}>طلب تحسين</button></div>
+  return <div className="code" role="dialog" aria-label="Code generation">
+    <div className="row"><input value={idea} onChange={e => setIdea(e.target.value)} placeholder="Describe the model" /><button onClick={() => copy(false)}>New prompt</button><button onClick={() => copy(true)}>Improve prompt</button></div>
     <textarea dir="ltr" spellCheck={false} autoCapitalize="off" value={code} onChange={e => update(e.target.value)} />
     {note && <p role="status">{note}</p>}
-    <div className="row"><button onClick={() => run(true)}>تشغيل</button><button onClick={() => run(false)}>إضافة</button><button onClick={() => update(CAR)}>سيارة</button><button onClick={() => update("")}>مسح</button><button onClick={onClose}>إغلاق</button></div>
+    <div className="row"><button onClick={() => run(true)}>Run</button><button onClick={() => run(false)}>Add</button><button onClick={() => update(CAR)}>Car</button><button onClick={() => update(SURFACES)}>Surfaces</button><button onClick={() => update("")}>Clear</button><button onClick={onClose}>Close</button></div>
   </div>;
 }

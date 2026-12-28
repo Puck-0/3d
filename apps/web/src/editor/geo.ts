@@ -94,7 +94,7 @@ function create(node: Node): THREE.BufferGeometry {
       return new THREE.LatheGeometry(pts, 96);
     }
   }
-  throw new Error(`شكل غير معروف: ${node.kind}`);
+  throw new Error(`Unknown shape: ${node.kind}`);
 }
 
 // These already carry correct normals; everything else is shaded here.
