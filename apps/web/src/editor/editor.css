@@ -15,3 +15,5 @@
 .ed .outline .row{flex-wrap:wrap;overflow:visible;border-bottom:1px solid #3a3f47}
 .ed .outline input{flex:1 0 100%;min-height:40px;padding:0 10px;background:#101215;border-radius:8px}
 .ed .outline select{flex:1;min-width:0;min-height:44px}
+.ed footer{max-height:45vh;overflow-y:auto}
+.ed .row select{min-height:44px;padding:0 8px;background:#2c3037;border-radius:8px}

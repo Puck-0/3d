@@ -6,6 +6,9 @@ import { Canvas } from "@react-three/fiber";
 import { Grid, OrbitControls, TransformControls } from "@react-three/drei";
 import * as THREE from "three";
 import { Kind, Item, Vec, History, NAMES, commit, undo, redo, create, parse, settings } from "./doc";
+import { Modifiers } from "./Modifiers";
+import { check, NO_DEFORM } from "./deform";
+import { geometryOf } from "./geo";
 import { Cameras, ViewPanel, type CameraApi } from "./views";
 import { remove, visible, duplicate, movePivot, world, wrap } from "./tree";
 import "./editor.css";
@@ -129,6 +132,12 @@ export default function Editor({ onAI }: { onAI: () => void }) {
           {(["X", "Y", "Z"] as const).map((axis, k) => <label key={item.id + field + axis}>{axis}
             <Num value={item[field][k]} onSet={n => { const v = [...item[field]] as Vec; v[k] = n; if (pivot && item.kind === "group" && field === "position") save(movePivot(items, item.id, v)); else patch({ [field]: v }); }} /></label>)}
         </div>
+        {item.kind !== "group" && <div className="row">
+          {(["twist", "taper", "bend"] as const).map(k => <label key={item.id + k}>{k}
+            <Num value={item.deform?.[k] ?? 0} onSet={n => patch({ deform: { ...NO_DEFORM, ...item.deform, [k]: n } })} /></label>)}
+          <button onClick={() => { const r = check(geometryOf(item)); setError(`Mesh: ${r.triangles} triangles, ${r.open} open edges, ${r.nonManifold} non-manifold, ${r.degenerate} degenerate`); }}>Check</button>
+        </div>}
+        {item.kind !== "group" && <Modifiers item={item} triangles={(geometryOf(item).index?.count ?? geometryOf(item).getAttribute("position").count) / 3} patch={patch} fail={setError} Num={Num} />}
         <div className="row">
           <input type="color" aria-label="Color" value={item.color} onChange={e => patch({ color: e.target.value })} />
           <button onClick={() => { let n = 0; const copy = duplicate(items, item.id, () => create(item.kind, items.length + n++).id); save([...items, ...copy]); setSelected(copy.find(c => !copy.some(p => p.id === c.parent))!.id); }}>Duplicate</button>

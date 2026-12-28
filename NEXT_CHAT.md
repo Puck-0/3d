@@ -140,3 +140,12 @@
 ## Phase 01, batch 5
 - Done: Editor split (storage, ScenePanel, Parts), README architecture section.
 - Next: verify the CI build (engine.wasm rebuild, NURBS test) and test on a phone before Phase 02.
+
+## Phase 02, batch 1
+- Done: twist/taper/bend modifiers and mesh check (`src/editor/deform.ts`).
+- Phase 01 save/export fix is not yet confirmed on device.
+- Next: array and mirror modifiers, then extrude/inset/bevel, then script access.
+
+## Phase 02, batch 2
+- Done: mirror and array modifiers (`src/editor/repeat.ts`). Overlapping copies are not booleaned together.
+- Next: face/edge selection, then extrude/inset/bevel.

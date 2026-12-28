@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { buildAdvanced, shade, type Node } from "./kernel";
+import { deform } from "./deform";
+import { repeat } from "./repeat";
 import type { Item } from "./doc";
 
 const cache = new Map<string, THREE.BufferGeometry>();
@@ -101,11 +103,12 @@ function create(node: Node): THREE.BufferGeometry {
 const READY = new Set(["box", "sphere", "cylinder", "cone", "plane", "torus", "rbox", "extrude", "loft", "nurbs"]);
 
 export function geometryOf(item: Item) {
-  const key = item.kind + JSON.stringify(item.params ?? "");
+  const key = item.kind + JSON.stringify(item.params ?? "") + JSON.stringify([item.deform, item.mirror, item.array]);
   let g = cache.get(key);
   if (!g) {
     const raw = build(item);
-    cache.set(key, (g = READY.has(item.kind) ? raw : shade(raw)));
+    const shaped = READY.has(item.kind) ? raw : shade(raw);
+    cache.set(key, (g = repeat(item.deform ? deform(shaped, item.deform) : shaped, item.mirror, item.array)));
   }
   return g;
 }

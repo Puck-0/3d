@@ -2,7 +2,7 @@
 export type Kind = "box" | "sphere" | "cylinder" | "cone" | "torus" | "plane" | "rbox" | "lathe" | "tube" | "extrude" | "loft"
   | "skin" | "prism" | "sweep" | "subd" | "hull" | "bool" | "mirror" | "radial" | "drape" | "nurbs" | "group";
 export type Vec = [number, number, number];
-export type Item = { id: string; kind: Kind; name: string; position: Vec; rotation: Vec; scale: Vec; color: string; params?: unknown[]; metalness?: number; roughness?: number; clearcoat?: number; opacity?: number; mat?: string; glow?: number; hidden?: boolean; locked?: boolean; parent?: string };
+export type Item = { id: string; kind: Kind; name: string; position: Vec; rotation: Vec; scale: Vec; color: string; params?: unknown[]; metalness?: number; roughness?: number; clearcoat?: number; opacity?: number; mat?: string; glow?: number; hidden?: boolean; locked?: boolean; parent?: string; deform?: { twist: number; taper: number; bend: number }; mirror?: { axis: 0 | 1 | 2; offset: number }; array?: { count: number; x: number; y: number; z: number } };
 export type Camera = { id: string; name: string; position: Vec; target: Vec; fov: number };
 export type Light = { sun: number; angle: number };
 export type Doc = { version: 2; items: Item[]; cameras?: Camera[]; light?: Light };
@@ -23,7 +23,10 @@ export function parse(text: string | null): Doc {
   const flag = (v: unknown) => v === undefined || typeof v === "boolean";
   const d = text === null ? { version: 2, items: [] } : JSON.parse(text);
   if ((d?.version !== 1 && d?.version !== 2) || !Array.isArray(d.items) || !d.items.every((i: Item) => typeof i?.id === "string" && typeof i.name === "string" && i.kind in NAMES
-    && vec(i.position) && vec(i.rotation) && vec(i.scale) && flag(i.hidden) && flag(i.locked)) || new Set(d.items.map((i: Item) => i.id)).size !== d.items.length)
+    && vec(i.position) && vec(i.rotation) && vec(i.scale) && flag(i.hidden) && flag(i.locked)
+    && (i.deform === undefined || [i.deform?.twist, i.deform?.taper, i.deform?.bend].every(Number.isFinite))
+    && (i.mirror === undefined || ([0, 1, 2].includes(i.mirror?.axis!) && Number.isFinite(i.mirror?.offset)))
+    && (i.array === undefined || ([i.array?.x, i.array?.y, i.array?.z].every(Number.isFinite) && Number.isInteger(i.array?.count) && i.array!.count >= 1 && i.array!.count <= 100))) || new Set(d.items.map((i: Item) => i.id)).size !== d.items.length)
     throw new Error("Invalid project file");
   const up = new Map<string, string | undefined>(d.items.map((i: Item) => [i.id, i.parent]));
   for (const i of d.items as Item[]) {
