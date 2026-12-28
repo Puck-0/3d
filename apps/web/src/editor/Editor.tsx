@@ -2,6 +2,9 @@ import { retarget } from "./retarget";
 import { EditTools } from "./EditTools";
 import { load, KEY } from "./storage";
 import { ScenePanel } from "./ScenePanel";
+import { Inspector } from "./Inspector";
+import { Scrub } from "./Scrub";
+import { Box, Circle, Cone, Cylinder, Torus, Square } from "lucide-react";
 import { Parts } from "./Parts";
 import { useEffect, useRef, useState } from "react";
 import { Canvas } from "@react-three/fiber";
@@ -12,7 +15,7 @@ import { Modifiers } from "./Modifiers";
 import { check, NO_DEFORM } from "./deform";
 import { geometryOf } from "./geo";
 import { Cameras, ViewPanel, type CameraApi } from "./views";
-import { remove, visible, duplicate, movePivot, world, wrap } from "./tree";
+import { remove, reparent, visible, duplicate, movePivot, world, wrap } from "./tree";
 import "./editor.css";
 import CodePanel from "../code/CodePanel";
 import { Studio, Capture, LOOKS, type Look, type Shooter } from "./studio";
@@ -21,6 +24,9 @@ import { exportModel, sceneOf, saveFile, type Format } from "./export";
 const WORKSPACES = ["Modeling", "Geometry", "Materials", "Studio", "Code", "From Photos"] as const;
 type Workspace = typeof WORKSPACES[number];
 const MATERIAL = [["metalness", 0, 1], ["roughness", 0.65, 1], ["clearcoat", 0, 1], ["opacity", 1, 1], ["glow", 0, 4]] as const;
+const SHAPES = { box: Box, sphere: Circle, cylinder: Cylinder, cone: Cone, torus: Torus, plane: Square };
+const STEPS = { position: 0.05, rotation: 1, scale: 0.05 };
+const PRECISION = { Fine: 0.2, Normal: 1, Coarse: 5 };
 const round = (n: number) => Math.round(n * 1000) / 1000;
 type Mode = "translate" | "rotate" | "scale";
 const MODES: [Mode, string, "position" | "rotation" | "scale"][] = [["translate", "Move", "position"], ["rotate", "Rotate", "rotation"], ["scale", "Scale", "scale"]];
@@ -38,6 +44,8 @@ export default function Editor({ onAI }: { onAI: () => void }) {
   const [error, setError] = useState(start.error);
   const [selected, setSelected] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode>("translate");
+  const [selectOnly, setSelectOnly] = useState(false);
+  const [precision, setPrecision] = useState<keyof typeof PRECISION>("Normal");
   const [snap, setSnap] = useState(true);
   const [mesh, setMesh] = useState<THREE.Object3D | null>(null);
   const [coding, setCoding] = useState(false);
@@ -50,6 +58,7 @@ export default function Editor({ onAI }: { onAI: () => void }) {
   const [face, setFace] = useState<{ at: Vec; normal: Vec } | null>(null);
   const [preview, setPreview] = useState<Partial<Item> | null>(null);
   const [edgeMode, setEdgeMode] = useState(false);
+  const [props, setProps] = useState(false);
   const [ws, setWs] = useState<Workspace>("Modeling");
   const keepPick = useRef(false);
   useEffect(() => { if (keepPick.current) keepPick.current = false; else setFace(null); }, [selected, faceMode, edgeMode, h.doc]);
@@ -99,6 +108,16 @@ export default function Editor({ onAI }: { onAI: () => void }) {
     if (w === "Studio") setLook(l => (l === "edit" ? "dark" : l));
     else if (ws === "Studio") setLook("edit");
   };
+  const actions = item && !item.locked && <>
+          <button onClick={() => { let n = 0; const copy = duplicate(items, item.id, () => create(item.kind, items.length + n++).id); save([...items, ...copy]); setSelected(copy.find(c => !copy.some(p => p.id === c.parent))!.id); }}>Duplicate</button>
+          <button onClick={() => { try { const g = create("group", items.length + 1); save(wrap(items, item.id, g, centre(item.id))); setSelected(g.id); } catch (e) { fail("Group failed")(e as Error); } }}>Group</button>
+          {item.kind === "group" && <>
+            <button aria-pressed={pivot} onClick={() => { setPivot(!pivot); setMode("translate"); }}>Move pivot</button>
+            <button onClick={() => { const p = items.find(i => i.id === item.parent); const c = centre(item.id); if (p) c.applyMatrix4(world(items, p).invert()); save(movePivot(items, item.id, c.toArray() as Vec)); }}>Center pivot</button>
+          </>}
+          <button onClick={() => { try { save(remove(items, item.id)); setSelected(null); } catch (e) { fail("Delete failed")(e as Error); } }}>Delete</button>
+  </>;
+  const meshReport = () => { if (!item) return; const r = check(geometryOf(item)); setError(`Mesh: ${r.triangles} triangles, ${r.open} open edges, ${r.nonManifold} non-manifold, ${r.degenerate} degenerate`); };
   return <div className="ed" dir="ltr">
     <header>
       <details className="menu" onClick={e => { if ((e.target as HTMLElement).closest("button")) e.currentTarget.open = false; }}>
@@ -116,6 +135,7 @@ export default function Editor({ onAI }: { onAI: () => void }) {
       <button onClick={() => change(redo)} disabled={!h.future.length}>Redo</button>
       <button onClick={() => shooter.current?.frame()} disabled={!items.length}>Fit</button>
       <button aria-pressed={outline} onClick={() => setOutline(!outline)}>Scene</button>
+      <button aria-pressed={props} disabled={!item} onClick={() => setProps(!props)}>Properties</button>
     </header>
     <nav className="tabs" aria-label="Workspace">
       {WORKSPACES.map(w => <button key={w} aria-current={ws === w ? "page" : undefined} onClick={() => go(w)}>{w}</button>)}
@@ -125,6 +145,7 @@ export default function Editor({ onAI }: { onAI: () => void }) {
       save(replace ? parts : [...items, ...parts]); setSelected(null); setCoding(false); setFit(n => n + 1);
       setLook(l => (l === "edit" ? "dark" : l));
     }} />}
+    <div className="stage">
     <main>
       <Canvas shadows camera={{ position: [4, 3, 5], fov: 32 }} dpr={[1, 2]} onPointerMissed={() => { if (!dragging.current) setSelected(null); }}>
         <Studio look={look} shadowKey={h.doc} light={h.doc.light} />
@@ -138,7 +159,7 @@ export default function Editor({ onAI }: { onAI: () => void }) {
           setFace({ at, normal });
         } : undefined} />
         </group>
-        {item && shown.includes(item) && !item.locked && !faceMode && !edgeMode && mesh && <TransformControls object={mesh} mode={mode} size={1.3}
+        {item && !selectOnly && shown.includes(item) && !item.locked && !faceMode && !edgeMode && mesh && <TransformControls object={mesh} mode={mode} size={1.3}
           translationSnap={snap ? 0.25 : null} rotationSnap={snap ? Math.PI / 12 : null} scaleSnap={snap ? 0.25 : null}
           onMouseDown={() => { dragging.current = true; }}
           onMouseUp={() => {
@@ -150,7 +171,11 @@ export default function Editor({ onAI }: { onAI: () => void }) {
         <OrbitControls makeDefault />
       </Canvas>
     </main>
-    {outline && <ScenePanel items={items} selected={selected} onSelect={setSelected} set={set} save={save} fail={fail} setError={setError} />}
+    {outline && <ScenePanel items={items} selected={selected} onSelect={setSelected} set={set} />}
+    {props && item && <Inspector items={items} item={item} patch={patch} Num={Num} check={meshReport} actions={<div className="row wrap">{actions}</div>}
+      transform={(f, v) => { if (pivot && item.kind === "group" && f === "position") save(movePivot(items, item.id, v)); else patch({ [f]: v }); }}
+      parent={id => { try { save(reparent(items, item.id, id)); setError(""); } catch (e) { fail("Parent")(e as Error); } }} />}
+    </div>
     {viewing && <ViewPanel doc={h.doc} api={cams} onChange={p => change(x => settings(x, p))} />}
     <footer>
       {ws === "Studio" ? <div className="row">
@@ -160,12 +185,23 @@ export default function Editor({ onAI }: { onAI: () => void }) {
       </div> : item?.locked ? <div className="row">{item.name} is locked</div> : item ? <>
         {ws === "Modeling" && <>
         <div className="row">
-          {MODES.map(([m, label]) => <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)}>{label}</button>)}
+          <button aria-pressed={selectOnly} onClick={() => setSelectOnly(true)}>Select</button>
+          {MODES.map(([m, label]) => <button key={m} aria-pressed={!selectOnly && mode === m} onClick={() => { setMode(m); setSelectOnly(false); }}>{label}</button>)}
           <button aria-pressed={snap} onClick={() => setSnap(!snap)}>Snap</button>
         </div>
         <div className="row" dir="ltr">
-          {(["X", "Y", "Z"] as const).map((axis, k) => <label key={item.id + field + axis}>{axis}
-            <Num value={item[field][k]} onSet={n => { const v = [...item[field]] as Vec; v[k] = n; if (pivot && item.kind === "group" && field === "position") save(movePivot(items, item.id, v)); else patch({ [field]: v }); }} /></label>)}
+          {(["X", "Y", "Z"] as const).map((axis, k) => {
+            const at = (n: number) => { const v = [...item[field]] as Vec; v[k] = n; return v; };
+            const moving = pivot && item.kind === "group" && field === "position";
+            return <Scrub key={item.id + field + axis} label={axis} className={"axis" + k} Num={Num} value={item[field][k]}
+              step={STEPS[field] * PRECISION[precision]} min={field === "scale" ? 0.01 : undefined}
+              onLive={moving ? undefined : n => setPreview(n === null ? null : { [field]: at(n) })}
+              onSet={n => { if (moving) save(movePivot(items, item.id, at(n))); else patch({ [field]: at(n) }); }} />;
+          })}
+        </div>
+        <div className="row">
+          {(Object.keys(PRECISION) as (keyof typeof PRECISION)[]).map(k => <button key={k} aria-pressed={precision === k} onClick={() => setPrecision(k)}>{k}</button>)}
+          <button onClick={() => { const v = (field === "scale" ? [1, 1, 1] : [0, 0, 0]) as Vec; if (pivot && item.kind === "group" && field === "position") save(movePivot(items, item.id, v)); else patch({ [field]: v }); }}>Reset</button>
         </div>
         </>}
         {ws === "Geometry" && <>
@@ -190,17 +226,11 @@ export default function Editor({ onAI }: { onAI: () => void }) {
             <output>{round(item[k] ?? initial)}</output></label>)}
         </div>}
         <div className="row">
-          <button onClick={() => { let n = 0; const copy = duplicate(items, item.id, () => create(item.kind, items.length + n++).id); save([...items, ...copy]); setSelected(copy.find(c => !copy.some(p => p.id === c.parent))!.id); }}>Duplicate</button>
-          <button onClick={() => { try { const g = create("group", items.length + 1); save(wrap(items, item.id, g, centre(item.id))); setSelected(g.id); } catch (e) { fail("Group failed")(e as Error); } }}>Group</button>
-          {item.kind === "group" && <>
-            <button aria-pressed={pivot} onClick={() => { setPivot(!pivot); setMode("translate"); }}>Move pivot</button>
-            <button onClick={() => { const p = items.find(i => i.id === item.parent); const c = centre(item.id); if (p) c.applyMatrix4(world(items, p).invert()); save(movePivot(items, item.id, c.toArray() as Vec)); }}>Center pivot</button>
-          </>}
-          <button onClick={() => { try { save(remove(items, item.id)); setSelected(null); } catch (e) { fail("Delete failed")(e as Error); } }}>Delete</button>
+          {actions}
           <button onClick={() => setSelected(null)}>Done</button>
         </div>
       </> : <div className="row">
-        {(["box", "sphere", "cylinder", "cone", "torus", "plane"] as Kind[]).map(k => <button key={k} onClick={() => add(create(k, items.length + 1))}>{NAMES[k]}</button>)}
+        {(["box", "sphere", "cylinder", "cone", "torus", "plane"] as Kind[]).map(k => <button key={k} onClick={() => add(create(k, items.length + 1))} className="shape">{(() => { const Icon = SHAPES[k as keyof typeof SHAPES]; return <Icon size={20} />; })()}{NAMES[k]}</button>)}
       </div>}
     </footer>
   </div>;
