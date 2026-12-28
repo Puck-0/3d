@@ -161,3 +161,7 @@
 ## Phase 02, batch 5
 - Done: bezier, bspline, catmull in `src/code/prelude.rhai`, tested with tube.
 - Next: loft and Coons patch.
+
+## Phase 02, batch 6
+- Done: coons() in the prelude. Its use with nurbs() is not verified locally (stale wasm).
+- Next: surface quality controls (crease angle, smoothing).

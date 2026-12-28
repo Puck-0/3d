@@ -133,3 +133,29 @@ fn catmull(points, n) {
   }
   out
 }
+// Coons patch: rows of points filling four boundary curves, for nurbs(rows, 1, 1, thickness).
+// bottom and top run the same way and have equal length; so do left and right.
+fn coons(bottom, top, left, right) {
+  let n = bottom.len() - 1;
+  let m = left.len() - 1;
+  if top.len() != n + 1 || right.len() != m + 1 { throw "coons: opposite curves need the same number of points"; }
+  for pair in [[bottom[0], left[0]], [bottom[n], right[0]], [top[0], left[m]], [top[n], right[m]]] {
+    for k in 0..3 { if abs((pair[0][k] - pair[1][k]).to_float()) > 0.001 { throw "coons: the curves must meet at the corners"; } }
+  }
+  let rows = [];
+  for j in 0..(m + 1) {
+    let v = j.to_float() / m.to_float();
+    let row = [];
+    for i in 0..(n + 1) {
+      let u = i.to_float() / n.to_float();
+      let p = [];
+      for k in 0..3 {
+        p.push((1.0 - v) * bottom[i][k] + v * top[i][k] + (1.0 - u) * left[j][k] + u * right[j][k]
+          - ((1.0 - u) * (1.0 - v) * bottom[0][k] + u * (1.0 - v) * bottom[n][k] + (1.0 - u) * v * top[0][k] + u * v * top[n][k]));
+      }
+      row.push(p);
+    }
+    rows.push(row);
+  }
+  rows
+}

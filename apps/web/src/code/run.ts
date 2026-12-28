@@ -38,6 +38,7 @@ skin([x,y,z], [[x, [[y,z,sharp?], ...]], ...])
 subd([[x,y,z],...], [[face indices],...], [[sharp edge a,b],...], levels)   // a low-poly cage becomes a smooth surface
 hull([[x,y,z], ...])   // convex hull: wings and angular pieces
 bezier(points, n)  bspline(points, n)  catmull(points, n)   // return smooth point lists for tube and sweep
+coons(bottom, top, left, right)   // rows for nurbs(rows, 1, 1, thickness)
 sweep([[x,y,z],...], [[side,up],...], end_scale)   // a profile carried along a path: sills, frames, handles
 prism("x"|"y"|"z", [[a,b],...], from, to)   // extruded polygon. z: points are (x,y) · y: (x,z) · x: (z,y)
 smooth([[a,b,sharp?],...], 6)   // smooths a closed outline
