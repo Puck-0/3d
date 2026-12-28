@@ -10,6 +10,7 @@ export default function Radial({ x, y, actions, onClose }: { x: number; y: numbe
   const left = useRef(false);
   const n = actions.length;
   useEffect(() => {
+    const cancel = () => { left.current = true; setHot(-1); };
     const pick = (e: PointerEvent) => {
       const dx = e.clientX - x, dy = e.clientY - y, i = sectorAt(dx, dy, n);
       return i >= 0 && actions[i].danger && Math.hypot(dx, dy) < DEEP ? -1 : i;
@@ -26,8 +27,8 @@ export default function Radial({ x, y, actions, onClose }: { x: number; y: numbe
       else left.current = true; // released without sliding: stay open for tapping
     };
     addEventListener("pointermove", move); addEventListener("pointerdown", move);
-    addEventListener("pointerup", up); addEventListener("pointercancel", onClose);
-    return () => { removeEventListener("pointermove", move); removeEventListener("pointerdown", move); removeEventListener("pointerup", up); removeEventListener("pointercancel", onClose); };
+    addEventListener("pointerup", up); addEventListener("pointercancel", cancel);
+    return () => { removeEventListener("pointermove", move); removeEventListener("pointerdown", move); removeEventListener("pointerup", up); removeEventListener("pointercancel", cancel); };
   });
   return <div className="radial">
     <svg style={{ left: x - OUTER - 4, top: y - OUTER - 4 }} width={2 * OUTER + 8} height={2 * OUTER + 8} viewBox={`${-OUTER - 4} ${-OUTER - 4} ${2 * OUTER + 8} ${2 * OUTER + 8}`} role="menu">

@@ -49,3 +49,5 @@
   .ed .dock{left:56px;right:56px}
   .ed .panel{width:240px}
 }
+.ed,.ed *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.ed input,.ed textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}

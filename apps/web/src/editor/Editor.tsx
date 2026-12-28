@@ -55,6 +55,11 @@ export default function Editor() {
   const press = useRef<{ timer: number; x: number; y: number } | null>(null);
   const hit = useRef<string | null>(null);
   useEffect(() => { setDraft(null); setLive(null); }, [selected, active]);
+  useEffect(() => {
+    const block = (e: Event) => { if (!(e.target instanceof Element && e.target.closest("input, textarea"))) e.preventDefault(); };
+    document.addEventListener("contextmenu", block); document.addEventListener("selectstart", block);
+    return () => { document.removeEventListener("contextmenu", block); document.removeEventListener("selectstart", block); };
+  }, []);
   const fail = (what: string) => (e: Error) => { if (e.name !== "AbortError") setError(`${what}: ${e.message}`); };
   const picture = (kind: "photo" | "review") => shooter.current?.[kind]().then(b => saveFile(b, `${kind}.png`, "image/png")).catch(fail("Capture failed"));
   const change = (f: (h: History) => History) => { touched.current = true; setH(f); };
