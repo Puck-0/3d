@@ -30,6 +30,7 @@ describe("demo scene", () => {
     for (const i of items) {
       const before = JSON.stringify(i), r = check(geometryOf(i));
       expect([i.name, r.open, r.nonManifold], before).toEqual([i.name, 0, 0]);
+      expect(geometryOf(i).getAttribute("normal"), i.name).toBeDefined();
     }
   });
 });

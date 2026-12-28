@@ -1,5 +1,6 @@
 // Chamfers one convex edge by subtracting a prism along it.
 import * as THREE from "three";
+import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Vec } from "./doc";
 import { fromManifold, kernel, toManifold } from "./kernel";
 
@@ -49,5 +50,6 @@ export function bevel(source: THREE.BufferGeometry, ops: BevelOp[]) {
     g = fromManifold(cut);
     for (const m of [cutter, body, cut]) m.delete();
   }
-  return g;
+  // The boolean result carries no normals; without them the part renders black.
+  return g === source ? g : toCreasedNormals(g, Math.PI / 5);
 }
