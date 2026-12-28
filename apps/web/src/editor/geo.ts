@@ -6,6 +6,7 @@ import { deform } from "./deform";
 import { repeat } from "./repeat";
 import { faceOps } from "./faces";
 import { bevel } from "./bevel";
+import { surface } from "./surface";
 import type { Item } from "./doc";
 
 const cache = new Map<string, THREE.BufferGeometry>();
@@ -105,13 +106,14 @@ function create(node: Node): THREE.BufferGeometry {
 const READY = new Set(["box", "sphere", "cylinder", "cone", "plane", "torus", "rbox", "extrude", "loft", "nurbs"]);
 
 export function geometryOf(item: Item) {
-  const key = item.kind + JSON.stringify(item.params ?? "") + JSON.stringify([item.deform, item.mirror, item.array, item.faces, item.bevels]);
+  const key = item.kind + JSON.stringify(item.params ?? "") + JSON.stringify([item.deform, item.mirror, item.array, item.faces, item.bevels, item.surface]);
   let g = cache.get(key);
   if (!g) {
     const raw = build(item);
     const base = READY.has(item.kind) ? raw : shade(raw);
     const faced = item.faces?.length ? faceOps(base, item.faces) : base;
-    const shaped = item.bevels?.length ? bevel(faced, item.bevels) : faced;
+    const cut = item.bevels?.length ? bevel(faced, item.bevels) : faced;
+    const shaped = item.surface ? surface(cut, item.surface) : cut;
     cache.set(key, (g = repeat(item.deform ? deform(shaped, item.deform) : shaped, item.mirror, item.array)));
   }
   return g;

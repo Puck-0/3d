@@ -165,3 +165,11 @@
 ## Phase 02, batch 6
 - Done: coons() in the prelude. Its use with nurbs() is not verified locally (stale wasm).
 - Next: surface quality controls (crease angle, smoothing).
+
+## Phase 02, batch 7
+- Done: smooth and crease modifiers (`src/editor/surface.ts`).
+- Next: kernel reliability and background processing.
+
+## Phase 02, batch 8
+- Done: scripts run in a Web Worker with Stop and a 60 s limit. Geometry building is still on the main thread.
+- Next: script access to modifiers and demo scenes.

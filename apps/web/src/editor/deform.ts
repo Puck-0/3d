@@ -7,7 +7,7 @@ export const NO_DEFORM: Deform = { twist: 0, taper: 0, bend: 0 };
 const LIMIT = 100_000;
 
 // Splits every triangle into four, so shared edges stay closed.
-function refine(p: number[], size: number) {
+export function refine(p: number[], size: number) {
   const long = () => { for (let i = 0; i < p.length; i += 9) for (const [a, b] of [[0, 3], [3, 6], [6, 0]]) if (Math.hypot(p[i + a] - p[i + b], p[i + a + 1] - p[i + b + 1], p[i + a + 2] - p[i + b + 2]) > size) return true; return false; };
   while ((p.length / 9) * 4 <= LIMIT && long()) {
     const next: number[] = [];

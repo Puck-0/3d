@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import wasmUrl from "./engine.wasm?url";
-import { runScript, GUIDE, EXAMPLE, CAR, SURFACES } from "./run";
+import { runInBackground } from "./background";
+import { GUIDE, EXAMPLE, CAR, SURFACES } from "./run";
 import type { Item } from "../editor/doc";
 import { geometryOf } from "../editor/geo";
 
@@ -10,11 +11,17 @@ export default function CodePanel({ onDone, onClose }: { onDone: (items: Item[],
   const [note, setNote] = useState("");
   const update = (c: string) => { setCode(c); try { localStorage.setItem("studio.code", c); } catch { /* draft only */ } };
 
+  const [running, setRunning] = useState<AbortController | null>(null);
+  const live = useRef<AbortController | null>(null);
+  useEffect(() => () => live.current?.abort(), []);
+
   async function run(replace: boolean) {
     setNote("Running…");
-    await new Promise(r => setTimeout(r, 30)); // let the message appear before the heavy work
+    live.current?.abort();
+    const stop = (live.current = new AbortController());
+    setRunning(stop);
     try {
-      const items = await runScript(await (await fetch(wasmUrl)).arrayBuffer(), code);
+      const items = await runInBackground(await (await fetch(wasmUrl)).arrayBuffer(), code, stop.signal);
       if (!items.length) return setNote("The script created no parts.");
       // Build every part now, so a bad one is reported here instead of breaking the view.
       for (const i of items) {
@@ -22,6 +29,7 @@ export default function CodePanel({ onDone, onClose }: { onDone: (items: Item[],
       }
       onDone(items, replace);
     } catch (e) { setNote((e as Error).message); }
+    finally { if (live.current === stop) setRunning(null); }
   }
   async function copy(improve: boolean) {
     const text = improve
@@ -35,6 +43,6 @@ export default function CodePanel({ onDone, onClose }: { onDone: (items: Item[],
     <div className="row"><input value={idea} onChange={e => setIdea(e.target.value)} placeholder="Describe the model" /><button onClick={() => copy(false)}>New prompt</button><button onClick={() => copy(true)}>Improve prompt</button></div>
     <textarea dir="ltr" spellCheck={false} autoCapitalize="off" value={code} onChange={e => update(e.target.value)} />
     {note && <p role="status">{note}</p>}
-    <div className="row"><button onClick={() => run(true)}>Run</button><button onClick={() => run(false)}>Add</button><button onClick={() => update(CAR)}>Car</button><button onClick={() => update(SURFACES)}>Surfaces</button><button onClick={() => update("")}>Clear</button><button onClick={onClose}>Close</button></div>
+    <div className="row">{running ? <button onClick={() => running.abort()}>Stop</button> : <><button onClick={() => run(true)}>Run</button><button onClick={() => run(false)}>Add</button></>}<button onClick={() => update(CAR)}>Car</button><button onClick={() => update(SURFACES)}>Surfaces</button><button onClick={() => update("")}>Clear</button><button onClick={onClose}>Close</button></div>
   </div>;
 }

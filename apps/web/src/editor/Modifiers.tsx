@@ -11,7 +11,12 @@ export function Modifiers({ item, triangles, patch, fail, Num }: Props) {
     if ((triangles / array.count) * next.count > MAX_TRIANGLES) return fail("Too many triangles for this array.");
     patch({ array: next });
   };
+  const surface = item.surface ?? { smooth: 0, crease: 36 };
   return <>
+    <div className="row">
+      <label>smooth<Num value={surface.smooth} onSet={n => patch({ surface: { ...surface, smooth: Math.min(20, Math.max(0, Math.round(n))) } })} /></label>
+      <label>crease<Num value={surface.crease} onSet={n => patch({ surface: { ...surface, crease: Math.min(180, Math.max(0, n)) } })} /></label>
+    </div>
     <div className="row">
       {(["count", "x", "y", "z"] as const).map(k => <label key={item.id + k}>{k}<Num value={array[k]} onSet={n => set(k, n)} /></label>)}
     </div>
