@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import { Grid, OrbitControls, TransformControls } from "@react-three/drei";
 import * as THREE from "three";
-import { Kind, Item, Vec, History, NAMES, commit, undo, redo, create, parse, settings } from "./doc";
+import { Kind, Item, Vec, History, NAMES, commit, undo, redo, create, parse, settings, Doc } from "./doc";
 import { Modifiers } from "./Modifiers";
 import { check, NO_DEFORM } from "./deform";
 import { geometryOf } from "./geo";
@@ -59,6 +59,7 @@ export default function Editor({ onAI }: { onAI: () => void }) {
   const [preview, setPreview] = useState<Partial<Item> | null>(null);
   const [edgeMode, setEdgeMode] = useState(false);
   const [props, setProps] = useState(false);
+  const [liveLight, setLiveLight] = useState<Doc["light"] | null>(null);
   const [ws, setWs] = useState<Workspace>("Modeling");
   const keepPick = useRef(false);
   useEffect(() => { if (keepPick.current) keepPick.current = false; else setFace(null); }, [selected, faceMode, edgeMode, h.doc]);
@@ -148,7 +149,7 @@ export default function Editor({ onAI }: { onAI: () => void }) {
     <div className="stage">
     <main>
       <Canvas shadows camera={{ position: [4, 3, 5], fov: 32 }} dpr={[1, 2]} onPointerMissed={() => { if (!dragging.current) setSelected(null); }}>
-        <Studio look={look} shadowKey={h.doc} light={h.doc.light} />
+        <Studio look={look} shadowKey={h.doc} light={liveLight ?? h.doc.light} />
         <Cameras api={cams} />
         <Capture api={shooter} />
         {look === "edit" && <group userData={{ helper: true }}><Grid infiniteGrid cellSize={0.25} sectionSize={1} cellColor="#3a3f47" sectionColor="#59606b" fadeDistance={30} position={[0, -0.001, 0]} /></group>}
@@ -176,7 +177,7 @@ export default function Editor({ onAI }: { onAI: () => void }) {
       transform={(f, v) => { if (pivot && item.kind === "group" && f === "position") save(movePivot(items, item.id, v)); else patch({ [f]: v }); }}
       parent={id => { try { save(reparent(items, item.id, id)); setError(""); } catch (e) { fail("Parent")(e as Error); } }} />}
     </div>
-    {viewing && <ViewPanel doc={h.doc} api={cams} onChange={p => change(x => settings(x, p))} />}
+    {viewing && <ViewPanel onLive={setLiveLight} doc={h.doc} api={cams} onChange={p => change(x => settings(x, p))} />}
     <footer>
       {ws === "Studio" ? <div className="row">
         {(Object.keys(LOOKS) as Look[]).map(l => <button key={l} aria-pressed={look === l} onClick={() => setLook(l)}>{LOOKS[l].name}</button>)}
