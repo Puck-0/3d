@@ -62,3 +62,9 @@ html,body,#root{overflow:hidden;max-width:100%}
 .ed>*{min-width:0;max-width:100%}
 .ed header{flex-wrap:wrap;gap:4px}
 .ed header button,.ed header summary{padding:0 9px;font-size:14px}
+.ed .group{border-top:1px solid #363b46;padding:0 6px}
+.ed .group summary{background:none;min-height:40px;padding:0 4px}
+.ed p.hint{color:#a0a8b7;font-size:13px}
+.ed dl{margin:0;padding:4px 6px 10px;font-size:13px}
+.ed dl div{display:flex;justify-content:space-between;padding:3px 0}
+.ed dt{color:#a0a8b7}

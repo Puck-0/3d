@@ -205,16 +205,13 @@ export default function Editor({ onAI }: { onAI: () => void }) {
         </div>
         </>}
         {ws === "Geometry" && <>
-        {item.kind !== "group" && <div className="row">
-          {(["twist", "taper", "bend"] as const).map(k => <label key={item.id + k}>{k}
-            <Num value={item.deform?.[k] ?? 0} onSet={n => patch({ deform: { ...NO_DEFORM, ...item.deform, [k]: n } })} /></label>)}
-          <button onClick={() => { const r = check(geometryOf(item)); setError(`Mesh: ${r.triangles} triangles, ${r.open} open edges, ${r.nonManifold} non-manifold, ${r.degenerate} degenerate`); }}>Check</button>
-          {item.deform && <button onClick={() => patch({ deform: undefined })}>Reset shape</button>}
-        </div>}
-        {item.kind !== "group" && <div className="row">
-          <button aria-pressed={faceMode} onClick={() => { if (!faceMode && (item.deform || item.mirror || item.array)) return setError("Face editing works before deform, mirror and array. Reset them first."); setFaceMode(!faceMode); setEdgeMode(false); }}>Face</button>
-          <button aria-pressed={edgeMode} onClick={() => { if (!edgeMode && (item.deform || item.mirror || item.array)) return setError("Bevel works before deform, mirror and array. Reset them first."); setEdgeMode(!edgeMode); setFaceMode(false); }}>Edge</button>
-        </div>}
+        {item.kind === "group" ? <div className="row">Geometry tools work on single shapes, not groups.</div> : <>
+          <div className="row">
+            <button aria-pressed={faceMode} disabled={!!(item.deform || item.mirror || item.array)} onClick={() => { setFaceMode(!faceMode); setEdgeMode(false); }}>Face: extrude, inset</button>
+            <button aria-pressed={edgeMode} disabled={!!(item.deform || item.mirror || item.array)} onClick={() => { setEdgeMode(!edgeMode); setFaceMode(false); }}>Edge: bevel</button>
+          </div>
+          {(item.deform || item.mirror || item.array) && <p className="hint">Face and edge editing work before deform, mirror and array. Reset those first.</p>}
+        </>}
         {(faceMode || edgeMode) && item.kind !== "group" && <EditTools key={item.id + faceMode} item={item} edit={faceMode ? "face" : "edge"} pick={face} preview={setPreview} save={patch} />}
         {item.kind !== "group" && <Modifiers item={item} triangles={(geometryOf(item).index?.count ?? geometryOf(item).getAttribute("position").count) / 3} patch={patch} fail={setError} Num={Num} />}
         </>}
@@ -229,9 +226,9 @@ export default function Editor({ onAI }: { onAI: () => void }) {
           {actions}
           <button onClick={() => setSelected(null)}>Done</button>
         </div>
-      </> : <div className="row">
+      </> : <>{ws === "Geometry" && <p className="hint">Add or select a shape to edit its faces and edges.</p>}<div className="row">
         {(["box", "sphere", "cylinder", "cone", "torus", "plane"] as Kind[]).map(k => <button key={k} onClick={() => add(create(k, items.length + 1))} className="shape">{(() => { const Icon = SHAPES[k as keyof typeof SHAPES]; return <Icon size={20} />; })()}{NAMES[k]}</button>)}
-      </div>}
+      </div></>}
     </footer>
   </div>;
 }
