@@ -1,3 +1,6 @@
+import { Capacitor } from "@capacitor/core";
+import { Directory, Filesystem } from "@capacitor/filesystem";
+import { Share } from "@capacitor/share";
 import * as THREE from "three";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { OBJExporter } from "three/examples/jsm/exporters/OBJExporter.js";
@@ -6,10 +9,21 @@ import type { Item } from "./doc";
 import { visible } from "./tree";
 import { geometryOf, materialProps } from "./geo";
 
-/** Share sheet on phones, download elsewhere. */
+const base64 = (file: Blob) => new Promise<string>((done, fail) => {
+  const r = new FileReader();
+  r.onload = () => done((r.result as string).split(",")[1]);
+  r.onerror = () => fail(r.error);
+  r.readAsDataURL(file);
+});
+
+/** Native share sheet in the Android app (the WebView ignores download links), download in a browser. */
 export async function saveFile(data: BlobPart, name: string, type: string) {
   const file = new File([data], name, { type });
-  if (navigator.canShare?.({ files: [file] })) return navigator.share({ files: [file] });
+  if (Capacitor.isNativePlatform()) {
+    const { uri } = await Filesystem.writeFile({ path: name, data: await base64(file), directory: Directory.Cache });
+    await Share.share({ title: name, files: [uri] }).catch((e: Error) => { if (!/cancel/i.test(e.message)) throw e; });
+    return;
+  }
   const a = document.createElement("a");
   a.href = URL.createObjectURL(file); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
