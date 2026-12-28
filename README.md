@@ -53,3 +53,7 @@ npm test && npm run typecheck && npm run build
 
 Conventions: Y up, right-handed, rotation in degrees, child transforms local to the parent.
 Not yet covered: separate asset and performance management, Android device testing.
+
+## Geometry tools (Phase 02)
+Per part, applied in this order: face inset/extrude, edge chamfer, smooth/crease, twist/taper/bend, mirror, array. Curves and patches for scripts: `bezier`, `bspline`, `catmull`, `coons`. Demo scene: `docs/demo-phase02.json` (use Open).
+Not implemented: rounded bevel, edge/vertex editing, bridge, solidify, lattice, script access to modifiers, background geometry building.

@@ -173,3 +173,6 @@
 ## Phase 02, batch 8
 - Done: scripts run in a Web Worker with Stop and a 60 s limit. Geometry building is still on the main thread.
 - Next: script access to modifiers and demo scenes.
+
+## Phase 02, batch 9
+- Done: demo scene with a closed-mesh test. Script access to modifiers needs a Rust change (not done).
