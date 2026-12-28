@@ -5,6 +5,31 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  /* Design tokens: the only place interface colors are written. 3D scene colors stay with the scene. */
+  --c-base: 20 22 27; --base: rgb(var(--c-base));
+  --c-panel: 32 35 43; --panel: rgb(var(--c-panel));
+  --c-raised: 41 45 54; --raised: rgb(var(--c-raised));
+  --c-line: 54 59 70; --line: rgb(var(--c-line));
+  --c-ink: 232 236 243; --ink: rgb(var(--c-ink));
+  --c-muted: 160 168 183; --muted: rgb(var(--c-muted));
+  --c-accent: 57 139 255; --accent: rgb(var(--c-accent));
+  --field: #1b1e25;
+  --raised-2: #333845;
+  --on-accent: #08111f;
+  --faint: #747d8d;
+  --c-bad: 229 118 111; --bad: rgb(var(--c-bad));
+  --c-good: 111 207 155; --good: rgb(var(--c-good));
+  --c-warn: 224 178 90; --warn: rgb(var(--c-warn));
+  --axis-x: #ff6b6b;
+  --axis-y: #69d18a;
+  --axis-z: #5ea2ff;
+  --code-string: #8bd49c;
+  --code-keyword: #6ea8ff;
+  --code-number: #f2c078;
+  --code-call: #c9a7ff;
+  --radius: 6px;
+}
 html, body, #root { height: 100%; }
 body { @apply bg-base text-ink font-sans antialiased; overscroll-behavior: none; }
 :focus-visible { outline: 2px solid theme("colors.accent"); outline-offset: 2px; }
@@ -14,5 +39,14 @@ select, input[type="text"] { @apply bg-raised border border-line rounded-md px-2
 .seg { @apply flex rounded-md border border-line p-0.5; }
 .seg button { @apply flex-1 rounded px-2 py-1.5 text-xs font-medium text-muted; }
 .seg button[aria-pressed="true"] { @apply bg-raised text-ink; }
+/* Comfortable touch targets in From Photos. */
+.photos .btn, .photos select, .photos input[type="text"], .photos .seg button { min-height: 44px; }
+.photos .btn { min-width: 44px; }
 .label { @apply text-xs font-medium text-muted mb-1.5; }
+.notice { display: flex; align-items: center; gap: 8px; max-width: 460px; min-height: 48px; padding: 4px 4px 4px 12px; background: var(--raised); color: var(--ink); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: var(--radius); font-size: 13px; }
+.notice > svg { flex: none; color: var(--accent); }
+.notice span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.notice button { flex: none; display: grid; place-items: center; width: 40px; min-width: 40px; min-height: 40px; padding: 0; background: none; }
+.notice.success { border-left-color: var(--good); } .notice.success > svg { color: var(--good); }
+.notice.error { border-left-color: var(--bad); } .notice.error > svg { color: var(--bad); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

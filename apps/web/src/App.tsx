@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Boxes, FolderOpen, History, Settings as Cog, Layers } from "lucide-react";
+import { ArrowLeft, Boxes, FolderOpen, History, Settings as Cog, Layers } from "lucide-react";
 import Studio from "./components/Studio";
 import { HistoryPage, ProjectsPage, SettingsPage } from "./components/Pages";
 import { onShared } from "./lib/shared";
@@ -13,7 +13,7 @@ const NAV: { id: Page; label: string; icon: typeof Boxes }[] = [
 ];
 
 
-export default function App() {
+export default function App({ onBack }: { onBack: () => void }) {
   const [page, setPage] = useState<Page>("studio");
   const [projectId, setProjectId] = useState<string | null>(() => localStorage.getItem("studio.project"));
   useEffect(() => onShared(() => setPage("studio")), []);   // a shared photo opens the Studio
@@ -23,9 +23,10 @@ export default function App() {
     setPage("studio");
   };
   return (
-    <div className="flex h-full flex-col" style={{ paddingTop: "max(env(safe-area-inset-top), 12px)" }}>
-      <header className="flex items-center gap-4 border-b border-line bg-panel px-3 py-2">
-        <div className="flex items-center gap-2 font-semibold"><Boxes size={18} className="text-accent" />3D Studio</div>
+    <div className="photos flex h-full flex-col" style={{ paddingTop: "env(safe-area-inset-top)" }}>
+      <header className="flex items-center gap-3 border-b border-line bg-panel px-2 py-1">
+        <button className="btn" title="Back to the 3D editor" aria-label="Back to editor" onClick={onBack}><ArrowLeft size={18} />Editor</button>
+        <div className="flex items-center gap-2 font-semibold"><Boxes size={18} className="text-accent" />From Photos</div>
         <nav className="hidden gap-1 sm:flex" aria-label="Main">
           {NAV.map(n => (
             <button key={n.id} onClick={() => setPage(n.id)} aria-current={page === n.id ? "page" : undefined}

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { api, fileUrl, getBase, setBase } from "../api";
 import { BUILD } from "../lib/version";
+import { Notice } from "../editor/Notice";
 import type { Health, Project } from "../types";
 
 const fmt = (t: number) => new Date(t * 1000).toLocaleString();
@@ -20,7 +21,7 @@ export function ProjectsPage({ current, onOpen, onDeleted }: { current: string |
     <div className="mx-auto h-full max-w-3xl overflow-y-auto p-4">
       <h1 className="mb-3 text-lg font-semibold">My Projects</h1>
       <button className="btn mb-4" onClick={async () => onOpen((await api.createProject("Untitled project")).id)}>New project</button>
-      {error && <p className="text-sm text-bad">{error}</p>}
+      {error && <div className="mb-3"><Notice text={error} tone="error" /></div>}
       {items?.length === 0 && <p className="text-sm text-muted">No projects yet. Create one, then add product photos.</p>}
       <ul className="flex flex-col gap-2">
         {items?.map(p => {
@@ -35,7 +36,7 @@ export function ProjectsPage({ current, onOpen, onDeleted }: { current: string |
                 <div className="truncate text-sm font-medium">{p.name}{p.id === current && <span className="ml-2 text-xs text-accent">open</span>}</div>
                 <div className="text-xs text-muted">{fmt(p.created_at)} · {p.images.length} photos · {p.tasks.length} generations</div>
               </button>
-              <button className="text-muted hover:text-bad" aria-label={`Delete ${p.name}`}
+              <button className="grid h-11 w-11 shrink-0 place-items-center text-muted hover:text-bad" title="Delete project" aria-label={`Delete ${p.name}`}
                 onClick={async () => { if (window.confirm(`Delete "${p.name}" and all its files?`)) { await api.deleteProject(p.id); onDeleted(p.id); reload(); } }}><Trash2 size={16} /></button>
             </li>
           );
@@ -51,7 +52,7 @@ export function HistoryPage({ onOpen }: { onOpen: (id: string) => void }) {
   return (
     <div className="mx-auto h-full max-w-3xl overflow-y-auto p-4">
       <h1 className="mb-3 text-lg font-semibold">Generation History</h1>
-      {error && <p className="text-sm text-bad">{error}</p>}
+      {error && <div className="mb-3"><Notice text={error} tone="error" /></div>}
       {items && rows.length === 0 && <p className="text-sm text-muted">No generations yet.</p>}
       <ul className="flex flex-col gap-2">
         {rows.map(({ p, t }) => (
@@ -81,7 +82,7 @@ export function SettingsPage() {
           <p>{h.provider ? `${h.provider}${h.simulation ? " (simulation, produces no models)" : ""}` : "Not configured"}</p>
           {h.message && <p className="mt-1 text-warn">{h.message}</p>}
           <p className="mt-3 text-xs text-muted">Limits: {h.limits.max_images} images per project, {h.limits.max_upload_mb} MB each.</p>
-        </> : <p className="text-bad">Cannot reach the backend.</p>}
+        </> : <Notice text="Cannot reach the backend." tone="error" />}
         <div className="label mt-4">Backend address</div>
         <input type="text" className="w-full" placeholder="http://192.168.1.10:8000" defaultValue={getBase()}
           onBlur={e => { setBase(e.target.value); location.reload(); }} />

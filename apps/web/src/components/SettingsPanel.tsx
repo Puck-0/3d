@@ -1,5 +1,6 @@
 import { Download, Sparkles } from "lucide-react";
 import { fileUrl } from "../api";
+import { Notice } from "../editor/Notice";
 import type { GenSettings, Health, Project, Task } from "../types";
 
 const PROFILES = [
@@ -40,14 +41,14 @@ export default function SettingsPanel({ project, settings: s, onSettings, health
       <div><div className="label">Texture size</div>{seg(s.texture_resolution, ["2k", "4k", "8k"] as const, v => set({ texture_resolution: v }))}</div>
       <label className="flex items-center justify-between text-sm">
         PBR maps (normal, roughness, metallic)
-        <input type="checkbox" checked={s.enable_pbr} onChange={e => set({ enable_pbr: e.target.checked })} className="h-4 w-4 accent-[#9db0ff]" />
+        <input type="checkbox" checked={s.enable_pbr} onChange={e => set({ enable_pbr: e.target.checked })} className="h-5 w-5 shrink-0 accent-accent" />
       </label>
       <div>
         <div className="label">Formats to generate</div>
         <div className="flex flex-wrap gap-3 text-sm">
           {FORMATS.map(f => (
-            <label key={f} className="flex items-center gap-1.5">
-              <input type="checkbox" className="accent-[#9db0ff]" disabled={f === "glb"} checked={s.target_formats.includes(f)}
+            <label key={f} className="flex min-h-[44px] items-center gap-1.5">
+              <input type="checkbox" className="h-5 w-5 accent-accent" disabled={f === "glb"} checked={s.target_formats.includes(f)}
                 onChange={e => set({ target_formats: FORMATS.filter(x => x === "glb" || (x === f ? e.target.checked : s.target_formats.includes(x))) })} />{f.toUpperCase()}
             </label>
           ))}
@@ -55,13 +56,14 @@ export default function SettingsPanel({ project, settings: s, onSettings, health
         <p className="mt-1.5 text-xs text-muted">GLB is always generated. Other formats come directly from Meshy; separate conversion arrives in a later phase.</p>
       </div>
 
-      <div className="mt-auto border-t border-line pt-4">
+      {/* Stays in view while the options above scroll. */}
+      <div className="sticky -bottom-4 z-10 order-last -mx-4 -mb-4 mt-auto border-t border-line bg-panel p-4">
+        {error && <div className="mb-2"><Notice text={error} tone="error" /></div>}
         <button className="btn btn-primary w-full" disabled={busy || project.images.length === 0 || !health?.ready} onClick={onGenerate}>
           <Sparkles size={16} />{busy ? "Generating…" : "Generate 3D model"}
         </button>
         <p className="mt-2 text-xs text-muted">Generating spends Meshy credits. The amount is shown after Meshy accepts the task; previewing and downloading are free.</p>
         {health && !health.ready && <p className="mt-2 text-xs text-warn">{health.message}</p>}
-        {error && <p role="alert" className="mt-2 text-xs text-bad">{error}</p>}
       </div>
 
       {done && (

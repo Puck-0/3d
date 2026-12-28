@@ -16,17 +16,17 @@ const base64 = (file: Blob) => new Promise<string>((done, fail) => {
   r.readAsDataURL(file);
 });
 
-/** Native share sheet in the Android app (the WebView ignores download links), download in a browser. */
-export async function saveFile(data: BlobPart, name: string, type: string) {
+/** Native share sheet in the Android app (the WebView ignores download links), download in a browser. False when the user cancels sharing. */
+export async function saveFile(data: BlobPart, name: string, type: string): Promise<boolean> {
   const file = new File([data], name, { type });
   if (Capacitor.isNativePlatform()) {
     const { uri } = await Filesystem.writeFile({ path: name, data: await base64(file), directory: Directory.Cache });
-    await Share.share({ title: name, files: [uri] }).catch((e: Error) => { if (!/cancel/i.test(e.message)) throw e; });
-    return;
+    return Share.share({ title: name, files: [uri] }).then(() => true, (e: Error) => { if (/cancel/i.test(e.message)) return false; throw e; });
   }
   const a = document.createElement("a");
   a.href = URL.createObjectURL(file); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  return true;
 }
 
 export function sceneOf(items: Item[]) {

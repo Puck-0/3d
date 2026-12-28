@@ -10,10 +10,7 @@ import kernelUrl from "manifold-3d/manifold.wasm?url";
 function Root() {
   const [ai, setAI] = useState(false);
   if (!ai) return <Editor onAI={() => setAI(true)} />;
-  return <div className="flex h-full flex-col">
-    <button className="py-3 text-accent" onClick={() => setAI(false)}>Back to editor</button>
-    <div className="min-h-0 flex-1"><App /></div>
-  </div>;
+  return <App onBack={() => setAI(false)} />;
 }
 
 const root = ReactDOM.createRoot(document.getElementById("root")!);
