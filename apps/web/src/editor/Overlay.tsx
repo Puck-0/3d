@@ -4,8 +4,22 @@ import { useMemo } from "react";
 import * as THREE from "three";
 import type { Vec } from "./doc";
 import { highlight } from "./highlight";
+import { vertices } from "./mesh";
 
 const none = () => null; // Overlays must never catch taps.
+
+/** Vertex mode: every selectable point, and the chosen one in orange. */
+export function Points({ geometry, pick }: { geometry: THREE.BufferGeometry; pick: Vec | null }) {
+  const all = useMemo(() => {
+    const flat = geometry.index ? geometry.toNonIndexed() : geometry;
+    return new THREE.BufferGeometry().setFromPoints(vertices(flat.getAttribute("position").array).map(v => new THREE.Vector3(...v)));
+  }, [geometry]);
+  const one = useMemo(() => new THREE.BufferGeometry().setFromPoints(pick ? [new THREE.Vector3(...pick)] : []), [pick]);
+  return <>
+    <points geometry={all} raycast={none}><pointsMaterial color="#ffffff" size={8} sizeAttenuation={false} depthTest={false} /></points>
+    {pick && <points geometry={one} raycast={none}><pointsMaterial color="#ff8c1a" size={16} sizeAttenuation={false} depthTest={false} /></points>}
+  </>;
+}
 
 export function Overlay({ geometry, edit, pick }: { geometry: THREE.BufferGeometry; edit: "face" | "edge"; pick: { at: Vec; normal: Vec } | null }) {
   const wire = useMemo(() => new THREE.EdgesGeometry(geometry, 15), [geometry]);

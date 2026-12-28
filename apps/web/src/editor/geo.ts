@@ -7,6 +7,7 @@ import { repeat } from "./repeat";
 import { faceOps } from "./faces";
 import { bevel } from "./bevel";
 import { surface } from "./surface";
+import { applyEdits, type MeshEdit } from "./mesh";
 import type { Item } from "./doc";
 
 const cache = new Map<string, THREE.BufferGeometry>();
@@ -68,6 +69,14 @@ function loft(sections: number[][], arches: number[][]) {
 // Operation trees repeat their children (e.g. a body used by several cuts), so each node is built once.
 const raws = new Map<string, THREE.BufferGeometry>();
 function build(node: Node): THREE.BufferGeometry {
+  // Parts kept inside a boolean still carry their own modifiers.
+  const part = node as Item;
+  if (part.faces || part.bevels || part.edits || part.surface || part.deform || part.mirror || part.array || part.draft) return geometryOf(part);
+  return rawOf(node);
+}
+
+/** The shape itself, before any modifier. */
+function rawOf(node: Node): THREE.BufferGeometry {
   const key = node.kind + JSON.stringify(node.params ?? "");
   let g = raws.get(key);
   if (!g) raws.set(key, (g = create(node)));
@@ -102,21 +111,29 @@ function create(node: Node): THREE.BufferGeometry {
   throw new Error(`Unknown shape: ${node.kind}`);
 }
 
+function edited(source: THREE.BufferGeometry, edits: MeshEdit[]) {
+  const flat = source.index ? source.toNonIndexed() : source;
+  const next = new THREE.BufferGeometry();
+  next.setAttribute("position", new THREE.Float32BufferAttribute(applyEdits(flat.getAttribute("position").array, edits), 3));
+  return toCreasedNormals(next, Math.PI / 5);
+}
+
 // These already carry correct normals; everything else is shaded here.
 const READY = new Set(["box", "sphere", "cylinder", "cone", "plane", "torus", "rbox", "extrude", "loft", "nurbs"]);
 
 export function geometryOf(item: Item) {
-  const key = item.kind + JSON.stringify(item.params ?? "") + JSON.stringify([item.deform, item.mirror, item.array, item.faces, item.bevels, item.surface, item.draft]);
+  const key = item.kind + JSON.stringify(item.params ?? "") + JSON.stringify([item.deform, item.mirror, item.array, item.faces, item.bevels, item.surface, item.draft, item.edits]);
   let g = cache.get(key);
   if (!g) {
-    const raw = build(item);
+    const raw = rawOf(item);
     const base = READY.has(item.kind) ? raw : shade(raw);
     // Applied operations first, then the unapplied draft of the same kind.
     const faces = [...(item.faces ?? []), ...(item.draft?.face ? [item.draft.face] : [])];
     const bevels = [...(item.bevels ?? []), ...(item.draft?.bevel ? [item.draft.bevel] : [])];
     const faced = faces.length ? faceOps(base, faces) : base;
     const cut = bevels.length ? bevel(faced, bevels) : faced;
-    const shaped = item.surface ? surface(cut, item.surface) : cut;
+    const moved = item.edits?.length ? edited(cut, item.edits) : cut;
+    const shaped = item.surface ? surface(moved, item.surface) : moved;
     cache.set(key, (g = repeat(item.deform ? deform(shaped, item.deform) : shaped, item.mirror, item.array)));
   }
   return g;

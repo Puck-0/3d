@@ -86,3 +86,17 @@ Save/export share sheet, face/edge highlight, sliders, drafts, curve functions.
 **ملاحظات مفتوحة (تحتاج موافقة المستخدم):**
 - عارض From Photos (`components/Viewport.tsx`) يحمّل ملف الإضاءة HDR من الإنترنت، فيفشل دونه.
 - في الفحص الآلي ظهر النموذج في العارض أسود وأكبر من الشاشة، في النسخة الأصلية أيضًا؛ استُعمل فيه HDR بديل، فقد يكون السبب منه.
+
+## المرحلة 2 من خارطة الطريق: الأدوات الناقصة (2026-12-28)
+هذا القسم أحدث من كل ما قبله.
+
+**أضيف (تبويب Geometry):**
+- **Vertex:** اضغط قرب نقطة ثم اسحب الأسهم أو اكتب X/Y/Z (`mesh.ts`, `VertexTools.tsx`).
+- **Loop cut:** قص بمستوى عمودي على X أو Y أو Z مع موضع وحجم للحلقة. ليس تتبعًا لحلقة حواف كما في Blender.
+- **Combine:** Join وSubtract وIntersect بين قطعتين، وSeparate لاستعادتهما (`combine.ts`).
+- **Snap to:** شبكة 0.05/0.1/0.25/0.5 أو رؤوس القطع الأخرى (في Modeling).
+
+**حدود:** بعد تعديل الرؤوس أو القص تتعطل أدوات Face وEdge حتى تزال. ولا يعمل Vertex وLoop cut مع deform أو mirror أو array أو smooth. ولا يشمل الدمج المجموعات.
+
+**التحقق:** `tests/mesh.test.ts` (8 من 8) بأداة بديلة عن vitest، وفحص أنواع صارم لـ`mesh.ts`، وتجميع esbuild للتطبيق.
+**لم يُختبر:** `npm run typecheck` و`vitest` و`build` بالمكتبات الحقيقية، والدمج (Manifold)، والواجهة، والهاتف.
