@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Canvas } from "@react-three/fiber";
-import { Grid, OrbitControls, TransformControls } from "@react-three/drei";
+import { Grid, Outlines, OrbitControls, TransformControls } from "@react-three/drei";
 import * as THREE from "three";
 import { Undo2, Redo2, Share, Maximize, Sun, Code2, Move, RotateCw, Scaling, Magnet, Layers, Eye, EyeOff, Lock, Unlock, Palette, Copy, Trash2, Check } from "lucide-react";
 import Ruler from "./Ruler";
+import Radial, { type Action } from "./Radial";
 import { Kind, Item, Vec, History, NAMES, empty, commit, undo, redo, create, parse } from "./doc";
 import "./editor.css";
 import { geometryOf, materialProps } from "./geo";
@@ -23,11 +24,9 @@ function load(): { h: History; error: string } {
 }
 
 const AXES = ["X", "Y", "Z"] as const;
-const ICONS = { translate: Move, rotate: RotateCw, scale: Scaling };
 const SHAPES: Kind[] = ["box", "sphere", "cylinder", "cone", "torus", "plane"];
-const GLYPH: Partial<Record<Kind, string>> = { box: "M5 10l11-5 11 5v12l-11 5-11-5zM5 10l11 5 11-5M16 15v12", sphere: "M16 4a12 12 0 1 0 .1 0M4 16c6 6 18 6 24 0",
-  cylinder: "M6 8c0-6 20-6 20 0s-20 6-20 0v16c0 6 20 6 20 0V8", cone: "M16 4L5 24c2 5 20 5 22 0z", torus: "M16 8c18 0 18 16 0 16S-2 8 16 8M11 15c2 4 8 4 10 0", plane: "M3 21l8-10h18l-8 10z" };
-const MATERIAL = [["roughness", "Roughness", 0.65], ["metalness", "Metalness", 0], ["clearcoat", "Clearcoat", 0], ["opacity", "Opacity", 1]] as const;
+const MATERIAL = [["roughness", "Roughness", 0.65], ["metalness", "Metalness", 0], ["clearcoat", "Clearcoat", 0], ["opacity", "Opacity", 1], ["glow", "Glow", 0]] as const;
+type Prop = { label: string; value: number; step: number; snap?: number; min?: number; max?: number; make: (n: number) => Partial<Item> };
 
 export default function Editor() {
   const [start] = useState(load);
@@ -46,114 +45,99 @@ export default function Editor() {
   const items = h.doc.items;
   const item = items.find(i => i.id === selected);
   const field = MODES.find(m => m[0] === mode)![2];
-  const [axis, setAxis] = useState(0);
-  const [tab, setTab] = useState<"shape" | "material">("shape");
-  const [prop, setProp] = useState(0);
+  const [active, setActive] = useState("position0");
   const [draft, setDraft] = useState<Partial<Item> | null>(null);
-  const [sharing, setSharing] = useState(false);
-  const [scene, setScene] = useState(false);
-  const [views, setViews] = useState(false);
-  const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [left, setLeft] = useState(false);
+  const [live, setLive] = useState<number | null>(null);
+  const [right, setRight] = useState(false);
+  const [sheet, setSheet] = useState<"" | "add" | "out">("");
+  const [menu, setMenu] = useState<{ id: string | null; x: number; y: number } | null>(null);
   const press = useRef<{ timer: number; x: number; y: number } | null>(null);
-  const cancelPress = () => { if (press.current) clearTimeout(press.current.timer); press.current = null; };
-  const startPress = (id: string, x: number, y: number) => {
-    cancelPress();
-    press.current = { x, y, timer: window.setTimeout(() => {
-      setSelected(id); navigator.vibrate?.(15);
-      setMenu({ id, x: Math.min(Math.max(x, 130), innerWidth - 130), y: Math.min(Math.max(y, 140), innerHeight - 140) });
-    }, 450) };
-  };
-  useEffect(() => setDraft(null), [selected, mode, axis, tab, prop]);
-
-  useEffect(() => {
-    if (!touched.current) return;
-    try { localStorage.setItem(KEY, JSON.stringify(h.doc)); setError(""); }
-    catch { setError("Could not save: storage is full."); }
-  }, [h.doc]);
-
-  // Frame the model after it is generated (and once on load).
-  useEffect(() => {
-    const t = setTimeout(() => { if (items.length) shooter.current?.frame(); }, 120);
-    return () => clearTimeout(t);
-  }, [fit]); // eslint-disable-line react-hooks/exhaustive-deps
-
+  const hit = useRef<string | null>(null);
+  useEffect(() => { setDraft(null); setLive(null); }, [selected, active]);
   const fail = (what: string) => (e: Error) => { if (e.name !== "AbortError") setError(`${what}: ${e.message}`); };
   const picture = (kind: "photo" | "review") => shooter.current?.[kind]().then(b => saveFile(b, `${kind}.png`, "image/png")).catch(fail("Capture failed"));
   const change = (f: (h: History) => History) => { touched.current = true; setH(f); };
   const save = (next: Item[]) => change(x => commit(x, next));
   const patch = (p: Partial<Item>) => save(items.map(i => i.id === selected ? { ...i, ...p } : i));
   const add = (i: Item) => { save([...items, i]); setSelected(i.id); };
+  const edit = (id: string, p: Partial<Item>) => save(items.map(i => i.id === id ? { ...i, ...p } : i));
+  const make = (kind: Kind) => { add(create(kind, items.length + 1)); setSheet(""); };
+  const duplicate = (i: Item) => add({ ...i, locked: false, hidden: false, id: create(i.kind, items.length).id, name: i.name + " copy", position: [i.position[0] + 0.5, i.position[1], i.position[2]] });
+  const remove = (id: string) => { save(items.filter(i => i.id !== id)); setSelected(null); };
+  const open = (side: "left" | "right") => {
+    const wide = innerWidth > innerHeight;
+    if (side === "left") { setLeft(!left); if (!wide) setRight(false); } else { setRight(!right); if (!wide) setLeft(false); }
+  };
+  const cancelPress = () => { if (press.current) clearTimeout(press.current.timer); press.current = null; };
 
-  const vec = (n: number) => { const v = [...item![field]] as Vec; v[axis] = n; return { [field]: v }; };
-  const [key, name, initial] = MATERIAL[prop];
-  const commitValue = (p: Partial<Item>) => { setDraft(null); patch(p); };
+  // Every editable number, shared by the inspector, the axis chips and the ruler.
+  const props: Record<string, Prop> = {};
+  if (item) {
+    const size = geometryOf(item); size.computeBoundingBox();
+    const box = size.boundingBox!.getSize(new THREE.Vector3()).toArray();
+    const set = (f: "position" | "rotation" | "scale", k: number, n: number) => { const v = [...item[f]] as Vec; v[k] = n; return { [f]: v }; };
+    AXES.forEach((a, k) => {
+      props["position" + k] = { label: `Position ${a}`, value: item.position[k], step: 0.02, snap: 0.25, make: n => set("position", k, n) };
+      props["rotation" + k] = { label: `Rotation ${a}`, value: item.rotation[k], step: 1, snap: 15, make: n => set("rotation", k, n) };
+      props["scale" + k] = { label: `Scale ${a}`, value: item.scale[k], step: 0.02, snap: 0.25, min: 0.02, make: n => set("scale", k, n) };
+      if (box[k] > 1e-4) props["size" + k] = { label: `Size ${a}`, value: round(box[k] * item.scale[k]), step: 0.02, snap: 0.25, min: 0.02, make: n => set("scale", k, n / box[k]) };
+    });
+    MATERIAL.forEach(([key, label, initial]) => { props[key] = { label, value: item[key] ?? initial, step: 0.01, min: 0, max: 1, make: n => ({ [key]: n }) }; });
+    if (item.kind === "torus") {
+      const [R, r] = [(item.params?.[0] as number) ?? 0.35, (item.params?.[1] as number) ?? 0.15];
+      props.ring = { label: "Ring radius", value: R, step: 0.01, min: 0.05, max: 3, make: n => ({ params: [n, r] }) };
+      props.tube = { label: "Tube radius", value: r, step: 0.01, min: 0.01, max: 1, make: n => ({ params: [R, n] }) };
+    }
+  }
+  const prop = item && !item.locked && !item.hidden ? props[active] : undefined;
+  const choose = (m: Mode) => { setMode(m); setActive(MODES.find(x => x[0] === m)![2] + "0"); };
+  const shown = (key: string) => { const p = props[key]; return p && <button key={key} aria-pressed={active === key} onClick={() => setActive(key)}><small>{p.label}</small>{round(p.value)}</button>; };
+
+  const target = items.find(i => i.id === menu?.id);
+  const actions: Action[] = target ? [
+    { label: "Move", run: () => choose("translate") }, { label: "Rotate", run: () => choose("rotate") }, { label: "Scale", run: () => choose("scale") },
+    { label: "Copy", run: () => duplicate(target) }, { label: "Delete", danger: true, run: () => { if (!target.locked) remove(target.id); } },
+    { label: "Focus", run: () => shooter.current?.frame(undefined, target.id) },
+    { label: "Hide", run: () => edit(target.id, { hidden: true }) }, { label: "Inspect", run: () => { if (!right) open("right"); } },
+  ] : [
+    { label: "Box", run: () => make("box") }, { label: "Sphere", run: () => make("sphere") }, { label: "Cylinder", run: () => make("cylinder") },
+    { label: "Fit", run: () => shooter.current?.frame() }, { label: "Undo", run: () => change(undo) }, { label: "More", run: () => setSheet("add") },
+  ];
   const outputs: [string, () => unknown][] = [["Photo", () => picture("photo")], ["4 views", () => picture("review")],
     ...(["glb", "obj", "stl"] as Format[]).map(f => [f.toUpperCase(), () => exportModel(items.filter(i => !i.hidden), f).catch(fail("Export failed"))] as [string, () => unknown])];
 
-  const edit = (id: string, p: Partial<Item>) => save(items.map(i => i.id === id ? { ...i, ...p } : i));
-  const duplicate = (i: Item) => add({ ...i, locked: false, hidden: false, id: create(i.kind, items.length).id, name: i.name + " copy", position: [i.position[0] + 0.5, i.position[1], i.position[2]] });
-  const remove = (id: string) => { save(items.filter(i => i.id !== id)); setSelected(null); };
-  const target = items.find(i => i.id === menu?.id);
-  const act = (run: () => void) => () => { setMenu(null); run(); };
-
-  return <div className="ed" dir="ltr"
-    onPointerDownCapture={e => { if (!e.isPrimary) cancelPress(); }}
-    onPointerMove={e => { const p = press.current; if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 10) cancelPress(); }}
-    onPointerCancel={cancelPress}
-    onPointerUp={e => {
-      cancelPress();
-      // Press, slide onto an action, release. Delete always needs its own tap.
-      if (menu) { const b = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLButtonElement>(".radial button:not(.danger)"); if (b) setTimeout(() => b.click()); }
-    }}>
-    {menu && target && <div className="radial" onPointerDown={e => { if (e.target === e.currentTarget) setMenu(null); }}>
-      <div style={{ left: menu.x, top: menu.y }}>
-        <button onClick={act(() => duplicate(target))}><Copy />Copy</button>
-        <button onClick={act(() => setTab("material"))}><Palette />Material</button>
-        <button onClick={act(() => edit(target.id, { hidden: true }))}><EyeOff />Hide</button>
-        <button className="danger" disabled={target.locked} onClick={act(() => remove(target.id))}><Trash2 />Delete</button>
-        <button onClick={act(() => edit(target.id, { locked: !target.locked }))}>{target.locked ? <Unlock /> : <Lock />}{target.locked ? "Unlock" : "Lock"}</button>
-      </div>
-    </div>}
-    {scene && <aside>
-      <div className="row"><strong>Scene ({items.length})</strong><button onClick={() => setScene(false)}>Close</button></div>
-      {!items.length && <span>Add a shape and it appears here.</span>}
-      <ul>{items.map(i => <li key={i.id} className={i.id === selected ? "on" : ""}>
-        {i.id === selected
-          ? <input key={i.name} aria-label="Name" defaultValue={i.name} onKeyDown={e => e.key === "Enter" && e.currentTarget.blur()} onBlur={e => { const n = e.target.value.trim(); if (n && n !== i.name) edit(i.id, { name: n }); }} />
-          : <button className="name" onClick={() => setSelected(i.id)}>{i.name}</button>}
-        <button aria-label={i.hidden ? "Show" : "Hide"} onClick={() => edit(i.id, { hidden: !i.hidden })}>{i.hidden ? <EyeOff /> : <Eye />}</button>
-        <button aria-label={i.locked ? "Unlock" : "Lock"} onClick={() => edit(i.id, { locked: !i.locked })}>{i.locked ? <Lock /> : <Unlock />}</button>
-      </li>)}</ul>
-    </aside>}
-    <header>
-      <strong>3D Studio</strong>
-      <button aria-label="Scene" onClick={() => setScene(!scene)}><Layers /></button>
-      <button aria-label="Undo" onClick={() => change(undo)} disabled={!h.past.length}><Undo2 /></button>
-      <button aria-label="Redo" onClick={() => change(redo)} disabled={!h.future.length}><Redo2 /></button>
-      <button aria-label="Export" aria-expanded={sharing} onClick={() => setSharing(!sharing)} disabled={!items.length}><Share /></button>
-    </header>
-    {sharing && <menu>{outputs.map(([label, run]) => <li key={label}><button onClick={() => { setSharing(false); run(); }}>{label}</button></li>)}</menu>}
-    {error && <p role="alert">{error}</p>}
-    {coding && <CodePanel onClose={() => setCoding(false)} onDone={(parts, replace) => {
-      save(replace ? parts : [...items, ...parts]); setSelected(null); setCoding(false); setFit(n => n + 1);
-      setLook(l => (l === "edit" ? "dark" : l));
-    }} />}
-    <main>
-      <Canvas shadows camera={{ position: [4, 3, 5], fov: 32 }} dpr={[1, 2]} onPointerMissed={() => { if (!dragging.current) setSelected(null); }}>
+  return <div className="ed" dir="ltr">
+    <main
+      onPointerDownCapture={e => {
+        cancelPress(); hit.current = null;
+        if (!e.isPrimary || (e.target as Element).tagName !== "CANVAS") return;
+        const x = e.clientX, y = e.clientY;
+        press.current = { x, y, timer: window.setTimeout(() => {
+          if (dragging.current) return;
+          if (hit.current) setSelected(hit.current);
+          navigator.vibrate?.(15);
+          setMenu({ id: hit.current, x: Math.min(Math.max(x, 138), innerWidth - 138), y: Math.min(Math.max(y, 138), innerHeight - 138) });
+        }, 420) };
+      }}
+      onPointerMove={e => { const p = press.current; if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 10) cancelPress(); }}
+      onPointerUp={cancelPress} onPointerCancel={cancelPress}>
+      <Canvas shadows camera={{ position: [4, 3, 5], fov: 32 }} dpr={[1, 2]} onPointerMissed={() => { if (!dragging.current && !menu) setSelected(null); }}>
         <Studio look={look} shadowKey={h.doc} />
         <Capture api={shooter} />
         {look === "edit" && <group userData={{ helper: true }}><Grid infiniteGrid cellSize={0.25} sectionSize={1} cellColor="#3a3f47" sectionColor="#59606b" fadeDistance={30} position={[0, -0.001, 0]} /></group>}
         <group name="model">
         {items.map(o => o.id === selected && draft ? { ...o, ...draft } : o).filter(o => !o.hidden).map(i => <mesh key={i.id} ref={i.id === selected ? setMesh : undefined} geometry={geometryOf(i)} castShadow receiveShadow
-          position={i.position} rotation={rad(i.rotation)} scale={i.scale}
+          name={i.id} position={i.position} rotation={rad(i.rotation)} scale={i.scale}
           onClick={e => { e.stopPropagation(); if (e.delta < 8) setSelected(i.id); }}
-          onPointerDown={e => { e.stopPropagation(); startPress(i.id, e.clientX, e.clientY); }}>
-          <meshPhysicalMaterial {...materialProps(i)} {...(i.id === selected ? { emissive: "#7a4a00", emissiveIntensity: 1 } : {})} />
+          onPointerDown={e => { e.stopPropagation(); hit.current = i.id; }}>
+          <meshPhysicalMaterial {...materialProps(i)} />
+          {i.id === selected && <Outlines thickness={0.025} color="#5aa0ff" />}
         </mesh>)}
         </group>
         {item && !item.hidden && !item.locked && mesh && <TransformControls object={mesh} mode={mode} size={1}
           translationSnap={snap ? 0.25 : null} rotationSnap={snap ? Math.PI / 12 : null} scaleSnap={snap ? 0.25 : null}
-          onMouseDown={() => { dragging.current = true; }}
+          onMouseDown={() => { dragging.current = true; cancelPress(); }}
           onMouseUp={() => {
             const v = field === "rotation" ? mesh.rotation.toArray().slice(0, 3).map(n => THREE.MathUtils.radToDeg(n as number)) : mesh[field].toArray();
             patch({ [field]: (v as number[]).map(round) as Vec });
@@ -161,48 +145,72 @@ export default function Editor() {
           }} />}
         <OrbitControls makeDefault enabled={!menu} />
       </Canvas>
-      <div className="island">
-        <button aria-label={`View: ${LOOKS[look].name}`} onClick={() => setLook(l => l === "edit" ? "dark" : l === "dark" ? "light" : "edit")}><Sun /></button>
-        <button aria-label="Fit" onClick={() => shooter.current?.frame()} disabled={!items.length}><Maximize /></button>
-        <button aria-expanded={views} onClick={() => setViews(!views)}>View</button>
-        {views && ([["Front", [0, 0, 1]], ["Right", [1, 0, 0]], ["Top", [0, 1, 0.001]], ["Iso", [1, 0.8, 1]]] as [string, [number, number, number]][]).map(([n, d]) =>
-          <button key={n} onClick={() => { shooter.current?.frame(d); setViews(false); }}>{n}</button>)}
+      <nav className="isle top">
+        <button aria-label="Undo" onClick={() => change(undo)} disabled={!h.past.length}><Undo2 /></button>
+        <button aria-label="Redo" onClick={() => change(redo)} disabled={!h.future.length}><Redo2 /></button>
+        <button aria-label="Lighting" onClick={() => setLook(l => l === "edit" ? "dark" : l === "dark" ? "light" : "edit")}><Sun /></button>
+        <button aria-label="Fit" onClick={() => shooter.current?.frame()}><Maximize /></button>
+        <button aria-label="Export" onClick={() => setSheet(sheet === "out" ? "" : "out")} disabled={!items.length}><Share /></button>
+      </nav>
+      <nav className="isle views">{([["Front", [0, 0, 1]], ["Right", [1, 0, 0]], ["Top", [0, 1, 0.001]], ["Iso", [1, 0.8, 1]]] as [string, [number, number, number]][]).map(([n, d]) =>
+        <button key={n} onClick={() => shooter.current?.frame(d)}>{n}</button>)}</nav>
+      <button className="handle l" aria-expanded={left} aria-label="Scene panel" onClick={() => open("left")}><Layers /></button>
+      <button className="handle r" aria-expanded={right} aria-label="Inspector panel" onClick={() => open("right")}><Palette /></button>
+
+      <aside className={`panel l ${left ? "on" : ""}`}>
+        <header><strong>Scene</strong><button onClick={() => setLeft(false)}>Hide</button></header>
+        {!items.length && <span>No objects yet.</span>}
+        {items.map(i => <div key={i.id} className={`obj ${i.id === selected ? "sel" : ""}`}>
+          {i.id === selected
+            ? <input key={i.name} aria-label="Name" defaultValue={i.name} onBlur={e => { const n = e.target.value.trim(); if (n && n !== i.name) edit(i.id, { name: n }); }} />
+            : <button onClick={() => setSelected(i.id)}>{i.name}</button>}
+          <small>{NAMES[i.kind]}</small>
+          <button aria-label={i.hidden ? "Show" : "Hide"} onClick={() => edit(i.id, { hidden: !i.hidden })}>{i.hidden ? <EyeOff /> : <Eye />}</button>
+          <button aria-label="Duplicate" onClick={() => duplicate(i)}><Copy /></button>
+          <button aria-label="Delete" disabled={i.locked} onClick={() => remove(i.id)}><Trash2 /></button>
+        </div>)}
+      </aside>
+
+      <aside className={`panel r ${right ? "on" : ""}`}>
+        <header><strong>{item?.name ?? "Inspector"}</strong><button onClick={() => setRight(false)}>Hide</button></header>
+        {!item ? <span>Tap an object to edit it.</span> : <>
+          {([["Transform", ["position", "rotation", "scale"]], ["Dimensions", ["size"]]] as [string, string[]][]).map(([title, keys]) =>
+            <details key={title} open><summary>{title}</summary>{keys.map(k => <div className="grid" key={k}>{[0, 1, 2].map(n => shown(k + n))}</div>)}</details>)}
+          {item.kind === "torus" && <details open><summary>Geometry</summary><div className="grid">{shown("ring")}{shown("tube")}</div></details>}
+          <details open><summary>Material</summary><input type="color" aria-label="Color" value={item.color} disabled={item.locked} onChange={e => patch({ color: e.target.value })} />
+            <div className="grid">{MATERIAL.map(m => shown(m[0]))}</div></details>
+          <details open><summary>Visibility</summary><div className="grid">
+            <button onClick={() => patch({ hidden: !item.hidden })}>{item.hidden ? "Show" : "Hide"}</button>
+            <button onClick={() => patch({ locked: !item.locked })}>{item.locked ? <Unlock /> : <Lock />}{item.locked ? "Unlock" : "Lock"}</button>
+          </div></details>
+        </>}
+      </aside>
+
+      <div className="dock">
+        {sheet === "add" && <div className="isle wrap">{SHAPES.map(k => <button key={k} onClick={() => make(k)}>{NAMES[k]}</button>)}</div>}
+        {sheet === "out" && <div className="isle wrap">{outputs.map(([label, run]) => <button key={label} onClick={() => { setSheet(""); run(); }}>{label}</button>)}</div>}
+        {item && prop && <div className="isle card">
+          <Ruler key={item.id + active} label={prop.label} value={live ?? prop.value}
+            step={prop.step} snap={snap ? prop.snap : null} min={prop.min} max={prop.max}
+            onPreview={n => { setLive(n); setDraft(prop.make(n)); }} onCommit={n => { setDraft(null); setLive(null); patch(prop.make(n)); }} onCancel={() => { setDraft(null); setLive(null); }} />
+        </div>}
+        {item && prop && <div className="isle">
+          {MODES.map(([m, label]) => <button key={m} aria-pressed={mode === m} onClick={() => choose(m)}>{label}</button>)}
+          {[0, 1, 2].map(k => <button key={k} className={`axis ${AXES[k]}`} aria-pressed={active === field + k} onClick={() => setActive(field + k)}>{AXES[k]}</button>)}
+          <button aria-label="Snap" aria-pressed={snap} onClick={() => setSnap(!snap)}><Magnet /></button>
+        </div>}
+        <div className="isle">
+          <button onClick={() => setSheet(sheet === "add" ? "" : "add")}>+ Create</button>
+          <button onClick={() => setCoding(true)}><Code2 />Code</button>
+          {item && <button onClick={() => setSelected(null)}><Check />Done</button>}
+        </div>
       </div>
     </main>
-    <footer>
-      {item?.locked || item?.hidden ? <div className="row">
-        <button onClick={() => edit(item.id, { locked: false, hidden: false })}><Unlock />{item.locked ? "Unlock" : "Show"} {item.name}</button>
-        <button onClick={() => setSelected(null)}><Check />Done</button>
-      </div> : item ? <>
-        <div className="row">
-          <button aria-pressed={tab === "shape"} onClick={() => setTab("shape")}>Transform</button>
-          <button aria-pressed={tab === "material"} onClick={() => setTab("material")}>Material</button>
-          <input type="color" aria-label="Color" value={item.color} onChange={e => patch({ color: e.target.value })} />
-        </div>
-        {tab === "shape" ? <>
-          <div className="row">
-            {AXES.map((a, k) => <button key={a} className={`axis ${a}`} aria-pressed={axis === k} onClick={() => setAxis(k)}>{a} <small>{round(item[field][k])}</small></button>)}
-            <button aria-label="Snap" aria-pressed={snap} onClick={() => setSnap(!snap)}><Magnet /></button>
-          </div>
-          <Ruler key={item.id + field + axis} label={`${MODES.find(m => m[0] === mode)![1]} ${AXES[axis]}`} value={(draft?.[field] ?? item[field])[axis]}
-            step={mode === "rotate" ? 1 : 0.02} snap={snap ? (mode === "rotate" ? 15 : 0.25) : null} min={mode === "scale" ? 0.02 : undefined}
-            onPreview={n => setDraft(vec(n))} onCommit={n => commitValue(vec(n))} onCancel={() => setDraft(null)} />
-          <div className="row">{MODES.map(([m, label]) => { const I = ICONS[m]; return <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)}><I />{label}</button>; })}</div>
-        </> : <>
-          <div className="row">{MATERIAL.map(([k, label], n) => <button key={k} aria-pressed={prop === n} onClick={() => setProp(n)}>{label}</button>)}</div>
-          <Ruler key={item.id + key} label={name} value={draft?.[key] ?? item[key] ?? initial} step={0.01} min={0} max={1}
-            onPreview={n => setDraft({ [key]: n })} onCommit={n => commitValue({ [key]: n })} onCancel={() => setDraft(null)} />
-        </>}
-        <div className="row">
-          <button onClick={() => add({ ...item, id: create(item.kind, items.length).id, name: item.name + " copy", position: [item.position[0] + 0.5, item.position[1], item.position[2]] })}><Copy />Duplicate</button>
-          <button className="danger" onClick={() => { save(items.filter(i => i.id !== item.id)); setSelected(null); }}><Trash2 />Delete</button>
-          <button onClick={() => setSelected(null)}><Check />Done</button>
-        </div>
-      </> : <>
-        <div className="shapes">{SHAPES.map(k => <button key={k} onClick={() => add(create(k, items.length + 1))}>
-          <svg viewBox="0 0 32 32" aria-hidden="true"><path d={GLYPH[k]} /></svg>{NAMES[k]}</button>)}</div>
-        <div className="row"><button className="code-btn" onClick={() => setCoding(true)}><Code2 />Code</button></div>
-      </>}
-    </footer>
+    {menu && <Radial x={menu.x} y={menu.y} actions={actions} onClose={() => setMenu(null)} />}
+    {error && <p role="alert">{error}</p>}
+    {coding && <CodePanel onClose={() => setCoding(false)} onDone={(parts, replace) => {
+      save(replace ? parts : [...items, ...parts]); setSelected(null); setCoding(false); setFit(n => n + 1);
+      setLook(l => (l === "edit" ? "dark" : l));
+    }} />}
   </div>;
 }
