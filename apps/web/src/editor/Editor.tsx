@@ -1,30 +1,21 @@
+import { load, KEY } from "./storage";
+import { ScenePanel } from "./ScenePanel";
+import { Parts } from "./Parts";
 import { useEffect, useRef, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import { Grid, OrbitControls, TransformControls } from "@react-three/drei";
 import * as THREE from "three";
-import { Kind, Item, Vec, History, NAMES, empty, commit, undo, redo, create, parse, recover } from "./doc";
-import { childrenOf, isInside, remove, reparent, visible, duplicate, movePivot, world, wrap } from "./tree";
+import { Kind, Item, Vec, History, NAMES, commit, undo, redo, create, parse, settings } from "./doc";
+import { Cameras, ViewPanel, type CameraApi } from "./views";
+import { remove, visible, duplicate, movePivot, world, wrap } from "./tree";
 import "./editor.css";
-import { geometryOf, materialProps } from "./geo";
 import CodePanel from "../code/CodePanel";
 import { Studio, Capture, LOOKS, type Look, type Shooter } from "./studio";
 import { exportModel, sceneOf, saveFile, type Format } from "./export";
 
-const KEY = "studio.scene.v1";
-const rad = (v: Vec) => v.map(THREE.MathUtils.degToRad) as Vec;
 const round = (n: number) => Math.round(n * 1000) / 1000;
 type Mode = "translate" | "rotate" | "scale";
 const MODES: [Mode, string, "position" | "rotation" | "scale"][] = [["translate", "Move", "position"], ["rotate", "Rotate", "rotation"], ["scale", "Scale", "scale"]];
-
-function load(): { h: History; error: string } {
-  try {
-    const raw = localStorage.getItem(KEY);
-    const r = recover(raw, localStorage.getItem(KEY + ".bak"));
-    if (r.error && raw) localStorage.setItem(KEY + ".damaged", raw);
-    else if (raw) localStorage.setItem(KEY + ".bak", raw);
-    return { h: { ...empty(), doc: r.doc }, error: r.error };
-  } catch { return { h: empty(), error: "Storage is not available." }; }
-}
 
 // Commits on blur or Enter, so typing "-" or "1." is not overwritten.
 function Num({ value, onSet }: { value: number; onSet: (n: number) => void }) {
@@ -45,6 +36,8 @@ export default function Editor({ onAI }: { onAI: () => void }) {
   const [look, setLook] = useState<Look>(() => (start.h.doc.items.length ? "dark" : "edit"));
   const [fit, setFit] = useState(0);
   const [pivot, setPivot] = useState(false);
+  const cams = useRef<CameraApi | null>(null);
+  const [viewing, setViewing] = useState(false);
   const [outline, setOutline] = useState(false);
   const shooter = useRef<Shooter | null>(null);
   const dragging = useRef(false);
@@ -72,7 +65,7 @@ export default function Editor({ onAI }: { onAI: () => void }) {
   const save = (next: Item[]) => change(x => commit(x, next));
   const patch = (p: Partial<Item>) => save(items.map(i => i.id === selected ? { ...i, ...p } : i));
   const set = (id: string, p: Partial<Item>) => save(items.map(i => i.id === id ? { ...i, ...p } : i));
-  const open = (f?: File) => f?.text().then(t => { save(parse(t).items); setSelected(null); setFit(n => n + 1); setError(""); }).catch(fail("Open failed"));
+  const open = (f?: File) => f?.text().then(t => { const doc = parse(t); change(x => ({ past: [...x.past, x.doc], doc, future: [] })); setSelected(null); setFit(n => n + 1); setError(""); }).catch(fail("Open failed"));
   const add = (i: Item) => { save([...items, i]); setSelected(i.id); };
 
   // World-space centre of a part and its children.
@@ -82,21 +75,13 @@ export default function Editor({ onAI }: { onAI: () => void }) {
     const box = new THREE.Box3().setFromObject(found!);
     return box.isEmpty() ? found!.getWorldPosition(new THREE.Vector3()) : box.getCenter(new THREE.Vector3());
   };
-  const draw = (parent?: string): React.ReactNode => childrenOf(items, parent).filter(i => !i.hidden).map(i =>
-    i.kind === "group" ? <group key={i.id} ref={i.id === selected ? setMesh : undefined} position={i.position} rotation={rad(i.rotation)} scale={i.scale}>{draw(i.id)}</group> :
-    <mesh key={i.id} ref={i.id === selected ? setMesh : undefined} geometry={geometryOf(i)} castShadow receiveShadow
-      position={i.position} rotation={rad(i.rotation)} scale={i.scale}
-      onClick={e => { e.stopPropagation(); if (e.delta < 8) setSelected(i.id); }}>
-      <meshPhysicalMaterial {...materialProps(i)} {...(i.id === selected ? { emissive: "#7a4a00", emissiveIntensity: 1 } : {})} />
-      {draw(i.id)}
-    </mesh>);
-
   return <div className="ed" dir="ltr">
     <header>
       <button onClick={() => change(undo)} disabled={!h.past.length}>Undo</button>
       <button onClick={() => change(redo)} disabled={!h.future.length}>Redo</button>
       <button onClick={() => setCoding(true)}>Code</button>
       <button aria-pressed={outline} onClick={() => setOutline(!outline)}>Scene</button>
+      <button aria-pressed={viewing} onClick={() => setViewing(!viewing)}>View</button>
       <button onClick={() => saveFile(new Blob([JSON.stringify(h.doc)]), "project.json", "application/json").catch(fail("Save failed"))}>Save</button>
       <label role="button">Open<input type="file" accept=".json,application/json" hidden onChange={e => { open(e.target.files?.[0]); e.target.value = ""; }} /></label>
       <button onClick={() => setLook(l => l === "edit" ? "dark" : l === "dark" ? "light" : "edit")}>{LOOKS[look].name}</button>
@@ -113,11 +98,12 @@ export default function Editor({ onAI }: { onAI: () => void }) {
     }} />}
     <main>
       <Canvas shadows camera={{ position: [4, 3, 5], fov: 32 }} dpr={[1, 2]} onPointerMissed={() => { if (!dragging.current) setSelected(null); }}>
-        <Studio look={look} shadowKey={h.doc} />
+        <Studio look={look} shadowKey={h.doc} light={h.doc.light} />
+        <Cameras api={cams} />
         <Capture api={shooter} />
         {look === "edit" && <group userData={{ helper: true }}><Grid infiniteGrid cellSize={0.25} sectionSize={1} cellColor="#3a3f47" sectionColor="#59606b" fadeDistance={30} position={[0, -0.001, 0]} /></group>}
         <group name="model">
-        {draw()}
+        <Parts items={items} selected={selected} setObject={setMesh} onSelect={setSelected} />
         </group>
         {item && shown.includes(item) && !item.locked && mesh && <TransformControls object={mesh} mode={mode} size={1.3}
           translationSnap={snap ? 0.25 : null} rotationSnap={snap ? Math.PI / 12 : null} scaleSnap={snap ? 0.25 : null}
@@ -131,18 +117,8 @@ export default function Editor({ onAI }: { onAI: () => void }) {
         <OrbitControls makeDefault />
       </Canvas>
     </main>
-    {outline && <ul style={{ maxHeight: "30vh", overflow: "auto", margin: 0, padding: 8, listStyle: "none" }}>
-      {items.map(i => <li key={i.id} className="row">
-        <button aria-pressed={i.id === selected} onClick={() => setSelected(i.id)}>Select</button>
-        <input key={i.name} aria-label="Name" defaultValue={i.name} style={{ flex: 1, minWidth: 0 }} onBlur={e => { const name = e.target.value.trim(); if (name && name !== i.name) set(i.id, { name }); }} />
-        <button onClick={() => set(i.id, { hidden: !i.hidden })}>{i.hidden ? "Show" : "Hide"}</button>
-        <button onClick={() => set(i.id, { locked: !i.locked })}>{i.locked ? "Unlock" : "Lock"}</button>
-        <select aria-label="Parent" value={i.parent ?? ""} disabled={i.locked} onChange={e => { try { save(reparent(items, i.id, e.target.value || undefined)); setError(""); } catch (x) { fail("Parent")(x as Error); } }}>
-          <option value="">No parent</option>
-          {items.filter(p => !isInside(items, p, i.id)).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
-      </li>)}
-    </ul>}
+    {outline && <ScenePanel items={items} selected={selected} onSelect={setSelected} set={set} save={save} fail={fail} setError={setError} />}
+    {viewing && <ViewPanel doc={h.doc} api={cams} onChange={p => change(x => settings(x, p))} />}
     <footer>
       {item?.locked ? <div className="row">{item.name} is locked</div> : item ? <>
         <div className="row">

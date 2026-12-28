@@ -31,7 +31,7 @@ function softboxes(light: boolean) {
   return room;
 }
 
-export function Studio({ look, shadowKey }: { look: Look; shadowKey: unknown }) {
+export function Studio({ look, shadowKey, light = { sun: 1.7, angle: 51 } }: { look: Look; shadowKey: unknown; light?: { sun: number; angle: number } }) {
   const { gl, scene } = useThree();
   // Contact shadows are drawn once per model change, so they need a new key whenever the document changes.
   const version = useMemo(() => ({ n: Math.random() }), [shadowKey, look]).n; // eslint-disable-line react-hooks/exhaustive-deps
@@ -50,7 +50,7 @@ export function Studio({ look, shadowKey }: { look: Look; shadowKey: unknown }) 
         <shadowMaterial transparent opacity={look === "light" ? 0.16 : 0.3} />
       </mesh>
     </>}
-    <directionalLight position={[5, 8, 4]} intensity={1.7} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0003} shadow-normalBias={0.02}
+    <directionalLight position={[6.4 * Math.sin(light.angle * Math.PI / 180), 8, 6.4 * Math.cos(light.angle * Math.PI / 180)]} intensity={light.sun} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0003} shadow-normalBias={0.02}
       shadow-camera-left={-6} shadow-camera-right={6} shadow-camera-top={6} shadow-camera-bottom={-6} />
     <directionalLight position={[-6, 3, -4]} intensity={0.5} color="#bcd0ff" />
     {look !== "edit" && <ContactShadows key={version} frames={1} position={[0, 0.002, 0]} scale={14} resolution={1024} blur={2.2} far={2} opacity={look === "light" ? 0.55 : 0.75} />}

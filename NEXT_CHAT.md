@@ -132,3 +132,11 @@
 ## Phase 01, batch 3
 - Done: group kind, Group button, move/center pivot for groups, duplicate copies the subtree.
 - Next: cameras and lights in the document, then splitting Editor.tsx.
+
+## Phase 01, batch 4
+- Done: saved cameras and key-light settings in the document (`src/editor/views.tsx`).
+- Next: split Editor.tsx, update README, verify the CI build and test on a phone.
+
+## Phase 01, batch 5
+- Done: Editor split (storage, ScenePanel, Parts), README architecture section.
+- Next: verify the CI build (engine.wasm rebuild, NURBS test) and test on a phone before Phase 02.

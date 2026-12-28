@@ -3,7 +3,7 @@ import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { OBJExporter } from "three/examples/jsm/exporters/OBJExporter.js";
 import { STLExporter } from "three/examples/jsm/exporters/STLExporter.js";
 import type { Item } from "./doc";
-import { visible, world } from "./tree";
+import { visible } from "./tree";
 import { geometryOf, materialProps } from "./geo";
 
 /** Share sheet on phones, download elsewhere. */

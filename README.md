@@ -39,3 +39,17 @@ pytest -q                          # 24 tests
 cd apps/web && npm install && npm run dev   # http://localhost:5173
 npm test && npm run typecheck && npm run build
 ```
+
+## Editor architecture (`apps/web/src/editor`)
+| File | Role |
+|---|---|
+| `doc.ts` | Scene document, format v2, validation, undo history |
+| `tree.ts` | Hierarchy, groups, pivots |
+| `storage.ts` | Autosave and recovery |
+| `Editor.tsx` | Screen layout and editing commands |
+| `Parts.tsx`, `studio.tsx` | Rendering and lighting |
+| `ScenePanel.tsx`, `views.tsx` | Scene list, cameras, light |
+| `export.ts` | GLB, OBJ, STL |
+
+Conventions: Y up, right-handed, rotation in degrees, child transforms local to the parent.
+Not yet covered: separate asset and performance management, Android device testing.
