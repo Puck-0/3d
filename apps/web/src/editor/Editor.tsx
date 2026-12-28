@@ -1,7 +1,8 @@
 import { retarget } from "./retarget";
-import { VertexTool, CutTool } from "./VertexTools";
-import { nearest, vertices } from "./mesh";
-import { canCombine, combine, separable, separate, snapShift, type BoolOp } from "./combine";
+import { VertexTool, CutTool, EdgeTool } from "./VertexTools";
+import { modsOf } from "./stack";
+import { edges, nearest, nearestEdge, vertices } from "./mesh";
+import { canCombine, combine, separable, separate, snapShift, type BoolOp, type SnapKind } from "./combine";
 import { EditTools } from "./EditTools";
 import { load, KEY } from "./storage";
 import { ScenePanel } from "./ScenePanel";
@@ -71,6 +72,8 @@ export default function Editor({ onAI }: { onAI: () => void }) {
   const [vertexMode, setVertexMode] = useState(false);
   const [cutMode, setCutMode] = useState(false);
   const [vertex, setVertex] = useState<Vec | null>(null);
+  const [lineMode, setLineMode] = useState(false);
+  const [line, setLine] = useState<[Vec, Vec] | null>(null);
   const [handle, setHandle] = useState<THREE.Object3D | null>(null);
   const [snapTo, setSnapTo] = useState("0.25");
   const [other, setOther] = useState("");
@@ -80,8 +83,8 @@ export default function Editor({ onAI }: { onAI: () => void }) {
   const [liveLight, setLiveLight] = useState<Doc["light"] | null>(null);
   const [ws, setWs] = useState<Workspace>("Modeling");
   const keepPick = useRef(false);
-  useEffect(() => { if (keepPick.current) keepPick.current = false; else { setFace(null); setVertex(null); } }, [selected, faceMode, edgeMode, vertexMode, h.doc]);
-  useEffect(() => { setVertexMode(false); setCutMode(false); setOther(""); }, [selected]);
+  useEffect(() => { if (keepPick.current) keepPick.current = false; else { setFace(null); setVertex(null); setLine(null); } }, [selected, faceMode, edgeMode, vertexMode, lineMode, h.doc]);
+  useEffect(() => { setVertexMode(false); setCutMode(false); setLineMode(false); setOther(""); }, [selected]);
   const [outline, setOutline] = useState(() => innerWidth >= 900);
   const [menu, setMenu] = useState<{ x: number; y: number; page: "main" | "more" | "add" } | null>(null);
   const picker = useRef<Pick | null>(null);
@@ -93,9 +96,13 @@ export default function Editor({ onAI }: { onAI: () => void }) {
   const item = items.find(i => i.id === selected);
   const shown = visible(items);
   const field = MODES.find(m => m[0] === mode)![2];
-  const gridStep = snap && snapTo !== "vertex" ? Number(snapTo) : null;
+  const gridStep = snap && Number(snapTo) ? Number(snapTo) : null;
+  const snapKind = snap && !Number(snapTo) ? snapTo as SnapKind : null;
+  const active = item ? modsOf(item).filter(m => !m.off) : [];
+  // Faces and bevels are picked on the shape before the modifiers; smoothing alone keeps them usable.
+  const locked = !!(active.some(m => m.type !== "surface") || item?.edits?.length);
   // Vertex moves and cuts work on the shape before these modifiers, so they must be off.
-  const reshaped = !!(item && (item.deform || item.mirror || item.array || item.surface || item.draft?.face || item.draft?.bevel));
+  const reshaped = !!(active.length || item?.draft?.face || item?.draft?.bevel);
 
   useEffect(() => {
     if (!touched.current) return;
@@ -133,7 +140,7 @@ export default function Editor({ onAI }: { onAI: () => void }) {
     if (w === "Code") return setCoding(true);
     if (w === "From Photos") return onAI();
     setWs(w);
-    if (w !== "Geometry") { setFaceMode(false); setEdgeMode(false); setVertexMode(false); setCutMode(false); setPreview(null); }
+    if (w !== "Geometry") { setFaceMode(false); setEdgeMode(false); setVertexMode(false); setCutMode(false); setLineMode(false); setPreview(null); }
     if (w === "Studio" || w === "Materials") setLook(l => (l === "edit" ? "dark" : l));
     else if (ws === "Studio" || ws === "Materials") setLook("edit");
   };
@@ -154,26 +161,35 @@ export default function Editor({ onAI }: { onAI: () => void }) {
     patch({ edits: [...(item.edits ?? []), { type: "move", at: vertex, delta }] });
     setVertex(to);
   };
-  const dropVertex = () => {
+  const middle = line ? line[0].map((n, k) => (n + line[1][k]) / 2) as Vec : null;
+  const moveEdge = (to: Vec) => {
+    if (!item || !line || !middle) return;
+    const delta = to.map((n, k) => n - middle[k]) as Vec;
+    if (delta.every(n => Math.abs(n) < 1e-6)) return;
+    keepPick.current = true;
+    patch({ edits: [...(item.edits ?? []), { type: "edge", a: line[0], b: line[1], delta }] });
+    setLine(line.map(v => v.map((n, k) => n + delta[k]) as Vec) as [Vec, Vec]);
+  };
+  const dropHandle = () => {
     if (!item || !handle) return;
     let to = handle.position.clone();
-    if (snap && snapTo === "vertex") {
+    if (snapKind) {
       const m = world(items, item), at = to.clone().applyMatrix4(m);
-      const shift = snapShift(items, item.id, 0.15, at.toArray() as Vec);
+      const shift = snapShift(items, item.id, 0.15, snapKind, at.toArray() as Vec);
       if (shift) to = at.add(new THREE.Vector3(...shift)).applyMatrix4(m.clone().invert());
     }
-    moveVertex(to.toArray() as Vec);
+    (lineMode ? moveEdge : moveVertex)(to.toArray() as Vec);
   };
   const combineWith = (op: BoolOp) => () => {
     if (!item || !other) return;
     try { const r = combine(items, item.id, other, op); save(r.items); setSelected(r.id); }
     catch (e) { fail("Combine failed")(e as Error); }
   };
-  // With vertex snapping, a moved part jumps onto the closest vertex of another part.
+  // A moved part jumps onto the closest vertex, edge or face of another part.
   const snapped = (position: Vec): Vec => {
-    if (!item || !snap || snapTo !== "vertex") return position;
+    if (!item || !snapKind) return position;
     const next = items.map(i => i.id === item.id ? { ...i, position } : i);
-    const shift = snapShift(next, item.id, 0.25);
+    const shift = snapShift(next, item.id, 0.25, snapKind);
     if (!shift) return position;
     const parent = items.find(i => i.id === item.parent);
     const inv = parent ? world(items, parent).invert() : new THREE.Matrix4();
@@ -185,7 +201,7 @@ export default function Editor({ onAI }: { onAI: () => void }) {
   const startPress = (e: React.PointerEvent) => {
     const second = !e.isPrimary || e.button !== 0;
     cancelPress();
-    if (second || faceMode || edgeMode || vertexMode || menu) return;
+    if (second || faceMode || edgeMode || vertexMode || lineMode || menu) return;
     const { clientX: x, clientY: y } = e;
     press.current = { x, y, timer: window.setTimeout(() => {
       if (dragging.current) return; // a transform handle is held
@@ -244,14 +260,18 @@ export default function Editor({ onAI }: { onAI: () => void }) {
     {note && <Notice {...note} onClose={() => setNote(null)} />}
     <main onPointerDown={startPress} onPointerUp={cancelPress} onPointerCancel={cancelPress} onContextMenu={e => e.preventDefault()}
       onPointerMove={e => { const p = press.current; if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 10) cancelPress(); }}>
-      <Canvas shadows camera={{ position: [4, 3, 5], fov: 32 }} dpr={[1, 2]} onPointerMissed={() => { if (!dragging.current && !vertexMode) setSelected(null); }}>
+      <Canvas shadows camera={{ position: [4, 3, 5], fov: 32 }} dpr={[1, 2]} onPointerMissed={() => { if (!dragging.current && !vertexMode && !lineMode) setSelected(null); }}>
         <Studio look={look} shadowKey={h.doc} light={liveLight ?? h.doc.light} />
         <Cameras api={cams} />
         <Capture api={shooter} />
         <Picker api={picker} />
         {look === "edit" && <group userData={{ helper: true }}><Grid infiniteGrid cellSize={0.25} sectionSize={1} cellColor="#3a3f47" sectionColor="#59606b" fadeDistance={30} position={[0, -0.001, 0]} /></group>}
         <group name="model">
-        <Parts items={preview ? items.map(i => i.id === selected ? { ...i, ...preview } : i) : items} selected={selected} tint={ws !== "Materials" && ws !== "Studio"} setObject={setMesh} onSelect={id => { if (!dragging.current) setSelected(id); }} face={preview || (faceMode ? item?.draft?.face : item?.draft?.bevel) ? null : face} vertex={vertex} setHandle={setHandle} edit={faceMode ? "face" : edgeMode ? "edge" : vertexMode && !reshaped ? "vertex" : null} onFace={vertexMode ? at => {
+        <Parts items={preview ? items.map(i => i.id === selected ? { ...i, ...preview } : i) : items} selected={selected} tint={ws !== "Materials" && ws !== "Studio"} setObject={setMesh} onSelect={id => { if (!dragging.current) setSelected(id); }} face={preview || (faceMode ? item?.draft?.face : item?.draft?.bevel) ? null : face} vertex={vertex} line={line} setHandle={setHandle} edit={faceMode ? "face" : edgeMode ? "edge" : vertexMode && !reshaped ? "vertex" : lineMode && !reshaped ? "line" : null} onFace={lineMode ? at => {
+          if (!item) return;
+          const g = geometryOf(item), flat = g.index ? g.toNonIndexed() : g;
+          setLine(nearestEdge(edges(flat.getAttribute("position").array), at) ?? null);
+        } : vertexMode ? at => {
           if (!item) return;
           const g = geometryOf(item), flat = g.index ? g.toNonIndexed() : g;
           setVertex(nearest(vertices(flat.getAttribute("position").array), at) ?? null);
@@ -261,7 +281,7 @@ export default function Editor({ onAI }: { onAI: () => void }) {
           setFace({ at, normal });
         } : undefined} />
         </group>
-        {item && ws !== "Materials" && ws !== "Studio" && !selectOnly && shown.includes(item) && !item.locked && !faceMode && !edgeMode && !vertexMode && !cutMode && mesh && <TransformControls object={mesh} mode={mode} size={1.3}
+        {item && ws !== "Materials" && ws !== "Studio" && !selectOnly && shown.includes(item) && !item.locked && !faceMode && !edgeMode && !vertexMode && !cutMode && !lineMode && mesh && <TransformControls object={mesh} mode={mode} size={1.3}
           translationSnap={gridStep} rotationSnap={snap ? Math.PI / 12 : null} scaleSnap={snap ? 0.25 : null}
           onMouseDown={() => { dragging.current = true; }}
           onMouseUp={() => {
@@ -270,9 +290,9 @@ export default function Editor({ onAI }: { onAI: () => void }) {
             else patch({ [field]: field === "position" ? snapped((v as number[]).map(round) as Vec) : (v as number[]).map(round) as Vec });
             setTimeout(() => { dragging.current = false; });
           }} />}
-        {vertexMode && !reshaped && item && vertex && handle && <TransformControls object={handle} mode="translate" size={0.9} space="local" translationSnap={gridStep}
+        {(vertexMode && vertex || lineMode && line) && !reshaped && item && handle && <TransformControls object={handle} mode="translate" size={0.9} space="local" translationSnap={gridStep}
           onMouseDown={() => { dragging.current = true; }}
-          onMouseUp={() => { dropVertex(); setTimeout(() => { dragging.current = false; }); }} />}
+          onMouseUp={() => { dropHandle(); setTimeout(() => { dragging.current = false; }); }} />}
         <OrbitControls makeDefault enabled={!menu} />
       </Canvas>
     </main>
@@ -303,7 +323,7 @@ export default function Editor({ onAI }: { onAI: () => void }) {
           <button className="tool" title="Snap to the grid or to vertices; turn in steps of 15°" aria-pressed={snap} onClick={() => setSnap(!snap)}><Magnet size={18} />Snap</button>
         </div>
         {snap && <label className="row">Snap to<select value={snapTo} onChange={e => setSnapTo(e.target.value)}>
-          {["0.05", "0.1", "0.25", "0.5"].map(n => <option key={n} value={n}>Grid {n}</option>)}<option value="vertex">Vertices of other parts</option>
+          {["0.05", "0.1", "0.25", "0.5"].map(n => <option key={n} value={n}>Grid {n}</option>)}<option value="vertex">Vertices of other parts</option><option value="edge">Edges of other parts</option><option value="face">Faces of other parts</option>
         </select></label>}
         <div className="row" dir="ltr">
           {(["X", "Y", "Z"] as const).map((axis, k) => {
@@ -323,16 +343,18 @@ export default function Editor({ onAI }: { onAI: () => void }) {
         {ws === "Geometry" && <>
         {item.kind === "group" ? <div className="row">Geometry tools work on single shapes, not groups.</div> : <>
           <div className="row">
-            <button aria-pressed={faceMode} disabled={!!(item.deform || item.mirror || item.array || item.edits?.length)} onClick={() => { setFaceMode(!faceMode); setEdgeMode(false); setVertexMode(false); setCutMode(false); }}>Face: extrude, inset</button>
-            <button aria-pressed={edgeMode} disabled={!!(item.deform || item.mirror || item.array || item.edits?.length)} onClick={() => { setEdgeMode(!edgeMode); setFaceMode(false); setVertexMode(false); setCutMode(false); }}>Edge: bevel</button>
-            <button aria-pressed={vertexMode} disabled={reshaped} onClick={() => { setVertexMode(!vertexMode); setCutMode(false); setFaceMode(false); setEdgeMode(false); }}>Vertex</button>
-            <button aria-pressed={cutMode} disabled={reshaped} onClick={() => { setCutMode(!cutMode); setVertexMode(false); setFaceMode(false); setEdgeMode(false); }}>Loop cut</button>
+            <button aria-pressed={faceMode} disabled={locked} onClick={() => { setFaceMode(!faceMode); setEdgeMode(false); setVertexMode(false); setCutMode(false); setLineMode(false); }}>Face: extrude, inset</button>
+            <button aria-pressed={edgeMode} disabled={locked} onClick={() => { setEdgeMode(!edgeMode); setFaceMode(false); setVertexMode(false); setCutMode(false); setLineMode(false); }}>Edge: bevel</button>
+            <button aria-pressed={vertexMode} disabled={reshaped} onClick={() => { setVertexMode(!vertexMode); setLineMode(false); setCutMode(false); setFaceMode(false); setEdgeMode(false); }}>Vertex</button>
+            <button aria-pressed={cutMode} disabled={reshaped} onClick={() => { setCutMode(!cutMode); setLineMode(false); setVertexMode(false); setFaceMode(false); setEdgeMode(false); }}>Plane cut</button>
+            <button aria-pressed={lineMode} disabled={reshaped} onClick={() => { setLineMode(!lineMode); setVertexMode(false); setCutMode(false); setFaceMode(false); setEdgeMode(false); }}>Edge: move, loop cut</button>
           </div>
-          {(item.deform || item.mirror || item.array) && <p className="hint">Face and edge editing work before deform, mirror and array. Reset those first.</p>}
-          {reshaped && <p className="hint">Vertex and loop cut need deform, mirror, array, smoothing and unapplied values to be off.</p>}
+          {active.some(m => m.type !== "surface") && <p className="hint">Face and bevel editing work before deform, mirror and array. Turn those off first.</p>}
+          {reshaped && <p className="hint">Vertex, edge and cut tools need all modifiers off and no unapplied values.</p>}
           {!!item.edits?.length && <div className="row"><span className="hint">Face and edge editing are off after vertex edits or cuts.</span>
             <button onClick={() => patch({ edits: undefined })}>Remove vertex edits and cuts</button></div>}
           {vertexMode && !reshaped && <VertexTool pick={vertex} move={moveVertex} Num={Num} />}
+          {lineMode && !reshaped && <EdgeTool key={"edge" + item.id} item={item} line={line} preview={setPreview} save={patch} move={moveEdge} Num={Num} />}
           {cutMode && !reshaped && <CutTool key={item.id} item={item} preview={setPreview} save={patch} />}
           <div className="row wrap">
             <label className="row">Combine with<select value={other} onChange={e => setOther(e.target.value)}>

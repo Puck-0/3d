@@ -8,6 +8,7 @@ import { faceOps } from "./faces";
 import { bevel } from "./bevel";
 import { surface } from "./surface";
 import { applyEdits, type MeshEdit } from "./mesh";
+import { modsOf, type Mod } from "./stack";
 import type { Item } from "./doc";
 
 const cache = new Map<string, THREE.BufferGeometry>();
@@ -71,7 +72,7 @@ const raws = new Map<string, THREE.BufferGeometry>();
 function build(node: Node): THREE.BufferGeometry {
   // Parts kept inside a boolean still carry their own modifiers.
   const part = node as Item;
-  if (part.faces || part.bevels || part.edits || part.surface || part.deform || part.mirror || part.array || part.draft) return geometryOf(part);
+  if (part.faces || part.bevels || part.edits || part.draft || modsOf(part).length) return geometryOf(part);
   return rawOf(node);
 }
 
@@ -118,11 +119,21 @@ function edited(source: THREE.BufferGeometry, edits: MeshEdit[]) {
   return toCreasedNormals(next, Math.PI / 5);
 }
 
+function modify(g: THREE.BufferGeometry, mod: Mod) {
+  if (mod.off) return g;
+  switch (mod.type) {
+    case "surface": return surface(g, mod);
+    case "deform": return deform(g, mod);
+    case "mirror": return repeat(g, mod);
+    case "array": return repeat(g, undefined, mod);
+  }
+}
+
 // These already carry correct normals; everything else is shaded here.
 const READY = new Set(["box", "sphere", "cylinder", "cone", "plane", "torus", "rbox", "extrude", "loft", "nurbs"]);
 
 export function geometryOf(item: Item) {
-  const key = item.kind + JSON.stringify(item.params ?? "") + JSON.stringify([item.deform, item.mirror, item.array, item.faces, item.bevels, item.surface, item.draft, item.edits]);
+  const key = item.kind + JSON.stringify(item.params ?? "") + JSON.stringify([item.deform, item.mirror, item.array, item.faces, item.bevels, item.surface, item.draft, item.edits, item.stack]);
   let g = cache.get(key);
   if (!g) {
     const raw = rawOf(item);
@@ -133,8 +144,7 @@ export function geometryOf(item: Item) {
     const faced = faces.length ? faceOps(base, faces) : base;
     const cut = bevels.length ? bevel(faced, bevels) : faced;
     const moved = item.edits?.length ? edited(cut, item.edits) : cut;
-    const shaped = item.surface ? surface(moved, item.surface) : moved;
-    cache.set(key, (g = repeat(item.deform ? deform(shaped, item.deform) : shaped, item.mirror, item.array)));
+    cache.set(key, (g = modsOf(item).reduce(modify, moved)));
   }
   return g;
 }

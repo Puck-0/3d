@@ -4,9 +4,21 @@ import { useMemo } from "react";
 import * as THREE from "three";
 import type { Vec } from "./doc";
 import { highlight } from "./highlight";
-import { vertices } from "./mesh";
+import { edges, vertices, type V } from "./mesh";
 
 const none = () => null; // Overlays must never catch taps.
+
+/** Edge mode: every selectable edge, and the chosen one in orange. */
+export function Edges({ geometry, pick }: { geometry: THREE.BufferGeometry; pick: [V, V] | null }) {
+  const all = useMemo(() => {
+    const flat = geometry.index ? geometry.toNonIndexed() : geometry;
+    return new THREE.BufferGeometry().setFromPoints(edges(flat.getAttribute("position").array).flat().map(v => new THREE.Vector3(...v)));
+  }, [geometry]);
+  return <>
+    <lineSegments geometry={all} raycast={none}><lineBasicMaterial color="#14161a" /></lineSegments>
+    {pick && <Line points={pick} color="#ffa028" lineWidth={5} depthTest={false} raycast={none} />}
+  </>;
+}
 
 /** Vertex mode: every selectable point, and the chosen one in orange. */
 export function Points({ geometry, pick }: { geometry: THREE.BufferGeometry; pick: Vec | null }) {

@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { create, type Item, type Vec } from "./doc";
 import { geometryOf } from "./geo";
-import { snapDelta, vertices, type V } from "./mesh";
+import { edges, snapDelta, vertices, type Targets, type V } from "./mesh";
 import { childrenOf, visible, world } from "./tree";
 
 export type BoolOp = "join" | "cut" | "common";
@@ -50,19 +50,35 @@ export function separate(items: Item[], id: string): Item[] {
   return [...items.filter(i => i !== made), ...back];
 }
 
-function worldVertices(items: Item[], i: Item): V[] {
-  const g = geometryOf(i), flat = g.index ? g.toNonIndexed() : g, m = world(items, i);
-  return vertices(flat.getAttribute("position").array).map(v => new THREE.Vector3(...v).applyMatrix4(m).toArray() as V);
+export type SnapKind = "vertex" | "edge" | "face";
+
+function worldPositions(items: Item[], i: Item): number[] {
+  const g = geometryOf(i), flat = g.index ? g.toNonIndexed() : g, m = world(items, i), v = new THREE.Vector3();
+  const pos = flat.getAttribute("position"), out: number[] = [];
+  for (let k = 0; k < pos.count; k++) out.push(...v.fromBufferAttribute(pos, k).applyMatrix4(m).toArray());
+  return out;
 }
 
-const othersVertices = (items: Item[], id: string) => visible(items).filter(i => i.id !== id && i.kind !== "group").flatMap(i => worldVertices(items, i));
-
-/** World-space shift that snaps a point of the part (or one given point) to a vertex of another part. */
-export function snapShift(items: Item[], id: string, radius: number, point?: V): V | null {
+/** World-space shift that snaps a point of the part (or one given point) onto another part. */
+export function snapShift(items: Item[], id: string, radius: number, kind: SnapKind, point?: V): V | null {
   const part = items.find(i => i.id === id)!;
-  const moving = point ? [point] : part.kind === "group" ? [] : worldVertices(items, part);
+  let moving = point ? [point] : part.kind === "group" ? [] : vertices(worldPositions(items, part));
   if (!moving.length) return null;
-  // Only targets near the moving points matter; this keeps large scenes quick.
+  // Dense shapes are sampled, and only targets near the moving points are compared; this keeps large scenes quick.
+  const every = Math.ceil(moving.length / 300);
+  moving = moving.filter((_, i) => !(i % every));
   const box = new THREE.Box3().setFromPoints(moving.map(v => new THREE.Vector3(...v))).expandByScalar(radius);
-  return snapDelta(moving, othersVertices(items, id).filter(v => box.containsPoint(new THREE.Vector3(...v))), radius);
+  const near = (list: V[]) => box.intersectsBox(new THREE.Box3().setFromPoints(list.map(v => new THREE.Vector3(...v))));
+  const targets: Required<Targets> = { points: [], segments: [], triangles: [] };
+  for (const other of visible(items)) {
+    if (other.id === id || other.kind === "group") continue;
+    const p = worldPositions(items, other);
+    if (kind === "vertex") targets.points.push(...vertices(p).filter(v => near([v])));
+    else if (kind === "edge") targets.segments.push(...edges(p).filter(near));
+    else for (let t = 0; t < p.length; t += 9) {
+      const tri = [0, 3, 6].map(k => p.slice(t + k, t + k + 3) as V) as [V, V, V];
+      if (near(tri)) targets.triangles.push(tri);
+    }
+  }
+  return snapDelta(moving, targets, radius);
 }

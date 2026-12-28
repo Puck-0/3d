@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyEdits, nearest, snapDelta, validEdits, vertices, type V } from "../src/editor/mesh";
+import { applyEdits, edges, nearest, snapDelta, validEdits, vertices, type V } from "../src/editor/mesh";
 
 // A closed unit cube as a triangle array.
 const C: V[] = [[0,0,0],[1,0,0],[1,1,0],[0,1,0],[0,0,1],[1,0,1],[1,1,1],[0,1,1]];
@@ -68,7 +68,49 @@ describe("validation and snapping", () => {
     expect(validEdits([{ type: "move", at: [0, 0, 0], delta: [0, 1, 0] }])).toBe(true);
   });
   it("snaps to the closest vertex within reach only", () => {
-    expect(snapDelta([[0, 0, 0]], [[0.1, 0, 0], [0.05, 0, 0]], 0.2)).toEqual([0.05, 0, 0]);
-    expect(snapDelta([[0, 0, 0]], [[1, 0, 0]], 0.2)).toBeNull();
+    expect(snapDelta([[0, 0, 0]], { points: [[0.1, 0, 0], [0.05, 0, 0]] }, 0.2)).toEqual([0.05, 0, 0]);
+    expect(snapDelta([[0, 0, 0]], { points: [[1, 0, 0]] }, 0.2)).toBeNull();
+  });
+});
+
+describe("edges and loop cut on quads", () => {
+  it("lists the twelve edges of a cube, without diagonals", () => expect(edges(cube)).toHaveLength(12));
+  it("moves both ends of an edge", () => {
+    const p = applyEdits(cube, [{ type: "edge", a: [0, 1, 1], b: [1, 1, 1], delta: [0, 0.5, 0] }]);
+    expect(closed(p)).toBe(true);
+    expect(nearest(vertices(p), [0, 1.5, 1], 0.001)).toBeDefined();
+    expect(nearest(vertices(p), [1, 1.5, 1], 0.001)).toBeDefined();
+  });
+  it("runs a ring around the cube", () => {
+    const p = applyEdits(cube, [{ type: "loop", a: [0, 0, 0], b: [0, 1, 0], t: 0.25, scale: 1 }]);
+    expect(closed(p)).toBe(true);
+    expect(Math.abs(volume(p) - 1) < 1e-6).toBe(true);
+    expect(vertices(p)).toHaveLength(12);
+    expect(edges(p)).toHaveLength(20);
+    expect(nearest(vertices(p), [1, 0.25, 1], 0.001)).toBeDefined();
+  });
+  it("cuts again across the first ring", () => {
+    const p = applyEdits(cube, [{ type: "loop", a: [0, 0, 0], b: [0, 1, 0], t: 0.5, scale: 1 },
+      { type: "loop", a: [0, 0, 0], b: [1, 0, 0], t: 0.5, scale: 1 }]);
+    expect(closed(p)).toBe(true);
+    expect(edges(p)).toHaveLength(32);
+    expect(vertices(p)).toHaveLength(18);
+  });
+  it("scales the ring", () => {
+    const p = applyEdits(cube, [{ type: "loop", a: [0, 0, 0], b: [0, 1, 0], t: 0.5, scale: 2 }]);
+    expect(closed(p)).toBe(true);
+    expect(nearest(vertices(p), [1.5, 0.5, 1.5], 0.001)).toBeDefined();
+  });
+  it("stays closed when the ring ends at triangles", () => {
+    // A square pyramid: four side triangles and a quad base.
+    const q: V[] = [[0,0,0],[1,0,0],[1,0,1],[0,0,1],[0.5,1,0.5]];
+    const pyramid = [[0,1,2],[0,2,3],[1,0,4],[2,1,4],[3,2,4],[0,3,4]].flatMap(t => t.flatMap(i => q[i]));
+    const p = applyEdits(pyramid, [{ type: "loop", a: [0, 0, 0], b: [1, 0, 0], t: 0.5, scale: 1 }]);
+    expect(closed(p)).toBe(true);
+    expect(p.length > pyramid.length).toBe(true);
+  });
+  it("snaps to an edge and to a face", () => {
+    expect(snapDelta([[0.5, 0.1, 0]], { segments: [[[0, 0, 0], [1, 0, 0]]] }, 0.2)).toEqual([0, -0.1, 0]);
+    expect(snapDelta([[0.25, 0.1, 0.25]], { triangles: [[[0, 0, 0], [0, 0, 1], [1, 0, 0]]] }, 0.2)).toEqual([0, -0.1, 0]);
   });
 });
