@@ -3,8 +3,8 @@ export default {
   theme: {
     extend: {
       colors: {
-        base: "#15171c", panel: "#1b1e25", raised: "#242832", line: "#2e3340",
-        ink: "#e7e9ee", muted: "#8a91a0", accent: "#9db0ff",
+        base: "#14161b", panel: "#20232b", raised: "#292d36", line: "#363b46",
+        ink: "#e8ecf3", muted: "#a0a8b7", accent: "#398bff",
         warn: "#e0b25a", bad: "#e5766f", good: "#6fcf9b",
       },
       fontFamily: { sans: ['"IBM Plex Sans"', "system-ui", "sans-serif"] },

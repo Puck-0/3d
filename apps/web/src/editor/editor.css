@@ -78,3 +78,28 @@ html,body,#root{overflow:hidden;max-width:100%}
 .ed .light input:not([type=range]){min-height:36px;background:#1b1e25;color:#e8ecf3;border-radius:6px;text-align:center}
 .ed .camera input{flex:1;min-width:0;padding:0 8px;background:#1b1e25;border-radius:6px}
 .ed .camera button{flex:none}
+.ed .code .source{flex:1;min-height:0;display:flex;margin:0 6px;background:#1b1e25;border-radius:6px;overflow:hidden}
+.ed .code .source pre,.ed .code .source textarea{margin:0;padding:8px;font:13px/1.6 monospace;border-radius:0}
+.ed .code .source pre{overflow:hidden;text-align:right;color:#747d8d;border-right:1px solid #363b46;user-select:none;padding-bottom:40px}
+.ed .code .source textarea{min-width:0;white-space:pre;resize:none}
+.ed .code .library{flex:1;min-height:0;overflow-y:auto;padding:0 8px}
+.ed .code .library input{width:100%;min-height:40px;padding:0 10px;background:#1b1e25;border-radius:6px}
+.ed .code .library summary{background:none;min-height:40px;padding:0}
+.ed .code .library p{color:#e8ecf3;font:12px/1.6 monospace;padding:4px 0;border-bottom:1px solid #292d36;overflow-wrap:anywhere}
+.ed .code>.row:first-child{flex-wrap:wrap}
+.ed .code>.row:first-child input{flex:1 0 100%;min-height:42px}
+.ed .code .source .layers{position:relative;flex:1;min-width:0}
+.ed .code .source .layers pre,.ed .code .source .layers textarea{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:8px;border:0;background:none;text-align:left;white-space:pre;tab-size:2;font:13px/1.6 monospace;letter-spacing:0}
+.ed .code .source .layers pre{overflow:hidden;color:#e8ecf3;pointer-events:none;padding-bottom:40px;padding-right:40px}
+.ed .code .source .layers textarea{color:transparent;caret-color:#e8ecf3;overflow:auto}
+.ed .code .source textarea::selection{background:#398bff66}
+.t-comment{color:#747d8d}.t-string{color:#8bd49c}.t-keyword{color:#6ea8ff}.t-number{color:#f2c078}.t-call{color:#c9a7ff}
+.t-match{background:#398bff55;outline:1px solid #398bff}
+.ed main{-webkit-touch-callout:none;user-select:none}
+.ed .radial{position:fixed;inset:0;z-index:30;touch-action:none;outline:none}
+.ed .radial button{position:absolute;transform:translate(-50%,-50%);width:76px;min-height:48px;padding:0 4px;font-size:12px;white-space:normal;background:#292d36;border:1px solid #363b46;border-radius:24px}
+.ed .radial button[data-hover=true],.ed .radial button:focus-visible{background:#398bff;color:#08111f}
+@media (min-width:900px){
+  .ed .side{position:static;flex:none;width:270px}
+  .ed .side.left{order:-1}
+}

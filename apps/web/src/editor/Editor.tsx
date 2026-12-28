@@ -15,7 +15,8 @@ import { Kind, Item, Vec, History, NAMES, commit, undo, redo, create, parse, set
 import { Modifiers } from "./Modifiers";
 import { check, NO_DEFORM } from "./deform";
 import { geometryOf } from "./geo";
-import { Cameras, ViewPanel, type CameraApi } from "./views";
+import { Radial, type Choice } from "./Radial";
+import { Cameras, Picker, type Pick, ViewPanel, type CameraApi } from "./views";
 import { remove, reparent, visible, duplicate, movePivot, world, wrap } from "./tree";
 import "./editor.css";
 import CodePanel from "../code/CodePanel";
@@ -57,12 +58,15 @@ export default function Editor({ onAI }: { onAI: () => void }) {
   const [face, setFace] = useState<{ at: Vec; normal: Vec } | null>(null);
   const [preview, setPreview] = useState<Partial<Item> | null>(null);
   const [edgeMode, setEdgeMode] = useState(false);
-  const [props, setProps] = useState(false);
+  const [props, setProps] = useState(() => innerWidth >= 900);
   const [liveLight, setLiveLight] = useState<Doc["light"] | null>(null);
   const [ws, setWs] = useState<Workspace>("Modeling");
   const keepPick = useRef(false);
   useEffect(() => { if (keepPick.current) keepPick.current = false; else setFace(null); }, [selected, faceMode, edgeMode, h.doc]);
-  const [outline, setOutline] = useState(false);
+  const [outline, setOutline] = useState(() => innerWidth >= 900);
+  const [menu, setMenu] = useState<{ x: number; y: number; page: "main" | "more" | "add" } | null>(null);
+  const picker = useRef<Pick | null>(null);
+  const press = useRef<{ x: number; y: number; timer: number } | null>(null);
   const shooter = useRef<Shooter | null>(null);
   const dragging = useRef(false);
   const touched = useRef(false);
@@ -117,6 +121,38 @@ export default function Editor({ onAI }: { onAI: () => void }) {
           <button onClick={() => { try { save(remove(items, item.id)); setSelected(null); } catch (e) { fail("Delete failed")(e as Error); } }}>Delete</button>
   </>;
   const meshReport = () => { if (!item) return; const r = check(geometryOf(item)); setError(`Mesh: ${r.triangles} triangles, ${r.open} open edges, ${r.nonManifold} non-manifold, ${r.degenerate} degenerate`); };
+  const cancelPress = () => { if (press.current) clearTimeout(press.current.timer); press.current = null; };
+  const startPress = (e: React.PointerEvent) => {
+    const second = !e.isPrimary || e.button !== 0;
+    cancelPress();
+    if (second || faceMode || edgeMode || menu) return;
+    const { clientX: x, clientY: y } = e;
+    press.current = { x, y, timer: window.setTimeout(() => {
+      if (dragging.current) return; // a transform handle is held
+      dragging.current = true;      // the release must not also select or deselect
+      setSelected(picker.current?.(x, y) ?? null);
+      setMenu({ x, y, page: "main" });
+    }, 500) };
+  };
+  const closeMenu = () => { setMenu(null); setTimeout(() => { dragging.current = false; }, 50); };
+  const transformBy = (m: Mode) => () => { setMode(m); setSelectOnly(false); go("Modeling"); };
+  const page = (p: "main" | "more" | "add") => () => setMenu(m => m && { ...m, page: p });
+  const choices = (): Choice[] => {
+    if (!item) return menu?.page === "add"
+      ? (Object.keys(SHAPES) as Kind[]).map(k => ({ label: NAMES[k], run: () => add(create(k, items.length + 1)) }))
+      : [{ label: "Add object", run: page("add"), keep: true }, { label: "Scene", run: () => setOutline(true) }, { label: "View", run: () => go("Studio") },
+         { label: "Code", run: () => go("Code") }, { label: "From Photos", run: () => go("From Photos") }];
+    const lock = { label: item.locked ? "Unlock" : "Lock", run: () => set(item.id, { locked: !item.locked }) };
+    if (item.locked) return [lock, { label: "Properties", run: () => setProps(true) }];
+    if (menu?.page === "more") return [
+      { label: "Material", run: () => go("Materials") }, { label: "Hide", run: () => set(item.id, { hidden: true }) }, lock,
+      { label: "Rename", run: () => setProps(true) }, { label: "Delete", run: () => { try { save(remove(items, item.id)); setSelected(null); } catch (e) { fail("Delete failed")(e as Error); } } },
+      { label: "Back", run: page("main"), keep: true }];
+    return [{ label: "Move", run: transformBy("translate") }, { label: "Rotate", run: transformBy("rotate") }, { label: "Scale", run: transformBy("scale") },
+      { label: "Duplicate", run: () => { let n = 0; const copy = duplicate(items, item.id, () => create(item.kind, items.length + n++).id); save([...items, ...copy]); setSelected(copy.find(c => !copy.some(p => p.id === c.parent))!.id); } },
+      { label: "Group", run: () => { try { const g = create("group", items.length + 1); save(wrap(items, item.id, g, centre(item.id))); setSelected(g.id); } catch (e) { fail("Group failed")(e as Error); } } },
+      { label: "More", run: page("more"), keep: true }];
+  };
   return <div className="ed" dir="ltr">
     <header>
       <details className="menu" onClick={e => { if ((e.target as HTMLElement).closest("button")) e.currentTarget.open = false; }}>
@@ -145,14 +181,16 @@ export default function Editor({ onAI }: { onAI: () => void }) {
       setLook(l => (l === "edit" ? "dark" : l));
     }} />}
     <div className="stage">
-    <main>
+    <main onPointerDown={startPress} onPointerUp={cancelPress} onPointerCancel={cancelPress} onContextMenu={e => e.preventDefault()}
+      onPointerMove={e => { const p = press.current; if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 10) cancelPress(); }}>
       <Canvas shadows camera={{ position: [4, 3, 5], fov: 32 }} dpr={[1, 2]} onPointerMissed={() => { if (!dragging.current) setSelected(null); }}>
         <Studio look={look} shadowKey={h.doc} light={liveLight ?? h.doc.light} />
         <Cameras api={cams} />
         <Capture api={shooter} />
+        <Picker api={picker} />
         {look === "edit" && <group userData={{ helper: true }}><Grid infiniteGrid cellSize={0.25} sectionSize={1} cellColor="#3a3f47" sectionColor="#59606b" fadeDistance={30} position={[0, -0.001, 0]} /></group>}
         <group name="model">
-        <Parts items={preview ? items.map(i => i.id === selected ? { ...i, ...preview } : i) : items} selected={selected} setObject={setMesh} onSelect={setSelected} face={preview || (faceMode ? item?.draft?.face : item?.draft?.bevel) ? null : face} edit={faceMode ? "face" : edgeMode ? "edge" : null} onFace={faceMode || edgeMode ? (at, normal) => {
+        <Parts items={preview ? items.map(i => i.id === selected ? { ...i, ...preview } : i) : items} selected={selected} tint={ws !== "Materials" && ws !== "Studio"} setObject={setMesh} onSelect={id => { if (!dragging.current) setSelected(id); }} face={preview || (faceMode ? item?.draft?.face : item?.draft?.bevel) ? null : face} edit={faceMode ? "face" : edgeMode ? "edge" : null} onFace={faceMode || edgeMode ? (at, normal) => {
           const bake = item && !preview ? retarget(item, faceMode ? "face" : "edge", geometryOf(item), at, normal) : null;
           if (bake) { keepPick.current = true; patch(bake); }
           setFace({ at, normal });
@@ -167,9 +205,10 @@ export default function Editor({ onAI }: { onAI: () => void }) {
             else patch({ [field]: (v as number[]).map(round) as Vec });
             setTimeout(() => { dragging.current = false; });
           }} />}
-        <OrbitControls makeDefault />
+        <OrbitControls makeDefault enabled={!menu} />
       </Canvas>
     </main>
+    {menu && <Radial key={menu.page} x={menu.x} y={menu.y} choices={choices()} onClose={closeMenu} />}
     {outline && <ScenePanel items={items} selected={selected} onSelect={setSelected} set={set} />}
     {props && item && <Inspector items={items} item={item} patch={patch} Num={Num} check={meshReport} actions={<div className="row wrap">{actions}</div>}
       transform={(f, v) => { if (pivot && item.kind === "group" && f === "position") save(movePivot(items, item.id, v)); else patch({ [f]: v }); }}

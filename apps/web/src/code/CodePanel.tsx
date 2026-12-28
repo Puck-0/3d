@@ -1,14 +1,23 @@
 import { useEffect, useRef, useState } from "react";
+import { Source } from "./Source";
 import wasmUrl from "./engine.wasm?url";
 import { runInBackground } from "./background";
 import { GUIDE, EXAMPLE, CAR, SURFACES } from "./run";
 import type { Item } from "../editor/doc";
 import { geometryOf } from "../editor/geo";
 
+// The function library is read from GUIDE, the same text the engine's users and prompts rely on.
+const LIBRARY = GUIDE.split(/\n## /).slice(1).map(block => {
+  const [name, ...lines] = block.split("\n");
+  return { name, lines: lines.filter(Boolean) };
+});
+
 export default function CodePanel({ onDone, onClose }: { onDone: (items: Item[], replace: boolean) => void; onClose: () => void }) {
   const [code, setCode] = useState(() => localStorage.getItem("studio.code") ?? EXAMPLE);
   const [idea, setIdea] = useState("");
   const [note, setNote] = useState("");
+  const [tab, setTab] = useState<"editor" | "functions">("editor");
+  const [query, setQuery] = useState("");
   const update = (c: string) => { setCode(c); try { localStorage.setItem("studio.code", c); } catch { /* draft only */ } };
 
   const [running, setRunning] = useState<AbortController | null>(null);
@@ -41,8 +50,20 @@ export default function CodePanel({ onDone, onClose }: { onDone: (items: Item[],
 
   return <div className="code" role="dialog" aria-label="Code generation">
     <div className="row"><input value={idea} onChange={e => setIdea(e.target.value)} placeholder="Describe the model" /><button onClick={() => copy(false)}>New prompt</button><button onClick={() => copy(true)}>Improve prompt</button></div>
-    <textarea dir="ltr" spellCheck={false} autoCapitalize="off" value={code} onChange={e => update(e.target.value)} />
+    <div className="row">
+      <button aria-pressed={tab === "editor"} onClick={() => setTab("editor")}>Editor</button>
+      <button aria-pressed={tab === "functions"} onClick={() => setTab("functions")}>Functions</button>
+      <button onClick={onClose}>View model</button>
+    </div>
+    {tab === "editor" ? <Source code={code} onChange={update} />
+     : <div className="library">
+      <input type="search" placeholder="Search functions" value={query} onChange={e => setQuery(e.target.value)} />
+      {LIBRARY.map(g => {
+        const lines = g.lines.filter(l => l.toLowerCase().includes(query.toLowerCase()));
+        return lines.length ? <details key={g.name} open={!!query || undefined}><summary>{g.name}</summary>{lines.map((l, i) => <p key={i}>{l}</p>)}</details> : null;
+      })}
+    </div>}
     {note && <p role="status">{note}</p>}
-    <div className="row">{running ? <button onClick={() => running.abort()}>Stop</button> : <><button onClick={() => run(true)}>Run</button><button onClick={() => run(false)}>Add</button></>}<button onClick={() => update(CAR)}>Car</button><button onClick={() => update(SURFACES)}>Surfaces</button><button onClick={() => update("")}>Clear</button><button onClick={onClose}>Close</button></div>
+    <div className="row">{running ? <button onClick={() => running.abort()}>Stop</button> : <><button onClick={() => run(true)}>Run</button><button onClick={() => run(false)}>Add</button></>}<button onClick={() => update(EXAMPLE)}>Tower</button><button onClick={() => update(CAR)}>Car</button><button onClick={() => update(SURFACES)}>Surfaces</button><button onClick={() => update("")}>Clear</button></div>
   </div>;
 }

@@ -27,6 +27,23 @@ export function Cameras({ api }: { api: MutableRefObject<CameraApi | null> }) {
 type Props = { doc: Doc; api: MutableRefObject<CameraApi | null>; onChange: (p: Partial<Doc>) => void; onLive: (l: Light | null) => void;
   Num: ComponentType<{ value: number; onSet: (n: number) => void }> };
 
+export type Pick = (x: number, y: number) => string | null;
+/** Finds the part under a screen point. */
+export function Picker({ api }: { api: MutableRefObject<Pick | null> }) {
+  const get = useThree(s => s.get);
+  api.current = (x, y) => {
+    const { camera, gl, scene } = get();
+    const r = gl.domElement.getBoundingClientRect(), ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2((x - r.left) / r.width * 2 - 1, 1 - (y - r.top) / r.height * 2), camera);
+    const model = scene.getObjectByName("model");
+    for (const hit of model ? ray.intersectObject(model, true) : []) {
+      for (let o: THREE.Object3D | null = hit.object; o; o = o.parent) if (o.userData.id) return o.userData.id as string;
+    }
+    return null;
+  };
+  return null;
+}
+
 export function ViewPanel({ doc, api, onChange, onLive, Num }: Props) {
   const cameras = doc.cameras ?? [];
   const light: Light = doc.light ?? { sun: 1.7, angle: 51 };

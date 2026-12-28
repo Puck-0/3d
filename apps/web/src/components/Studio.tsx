@@ -6,7 +6,9 @@ import SettingsPanel from "./SettingsPanel";
 import Viewport, { Msg } from "./Viewport";
 
 const ACTIVE = ["pending", "running"];
-const TABS = ["Photos", "Viewer", "Settings"] as const;
+const TABS = ["Photos", "Settings", "Viewer"] as const; // the order of the steps
+const STEP = { Photos: "1. Photos", Settings: "2. Settings", Viewer: "3. Result" };
+const COLUMN = { Photos: "lg:order-1 lg:border-r", Viewer: "lg:order-2", Settings: "lg:order-3 lg:border-l" };
 
 export default function Studio({ projectId, onProject }: { projectId: string | null; onProject: (id: string) => void }) {
   const [project, setProject] = useState<Project | null>(null);
@@ -87,12 +89,15 @@ export default function Studio({ projectId, onProject }: { projectId: string | n
       {/* Mobile: one panel at a time. Desktop: three-column workspace. */}
       <div className="flex border-b border-line lg:hidden" role="tablist">
         {TABS.map(t => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
-          className={`flex-1 py-2.5 text-sm ${tab === t ? "border-b-2 border-accent text-ink" : "text-muted"}`}>{t}</button>)}
+          className={`flex-1 py-2.5 text-sm ${tab === t ? "border-b-2 border-accent text-ink" : "text-muted"}`}>{STEP[t]}</button>)}
       </div>
       <div className="min-h-0 flex-1 lg:grid lg:grid-cols-[320px_1fr_320px]">
         {TABS.map(t => (
-          <section key={t} aria-label={t} className={`relative h-full min-h-0 ${t === tab ? "block" : "hidden"} lg:block ${t === "Photos" ? "lg:border-r" : t === "Settings" ? "lg:border-l" : ""} border-line bg-panel ${t === "Viewer" ? "!bg-base" : ""}`}>
-            {panels[t]}
+          <section key={t} aria-label={t} className={`relative h-full min-h-0 ${t === tab ? "block" : "hidden"} lg:block ${COLUMN[t]} border-line bg-panel ${t === "Viewer" ? "!bg-base" : ""}`}>
+            {t === "Photos" ? <div className="flex h-full flex-col">
+              <div className="min-h-0 flex-1">{panels[t]}</div>
+              <button className="btn btn-primary m-3 lg:hidden" disabled={!project.images.length} onClick={() => setTab("Settings")}>Continue to settings</button>
+            </div> : panels[t]}
           </section>
         ))}
       </div>
