@@ -112,7 +112,7 @@ export default function Editor({ onAI }: { onAI: () => void }) {
         <Capture api={shooter} />
         {look === "edit" && <group userData={{ helper: true }}><Grid infiniteGrid cellSize={0.25} sectionSize={1} cellColor="#3a3f47" sectionColor="#59606b" fadeDistance={30} position={[0, -0.001, 0]} /></group>}
         <group name="model">
-        <Parts items={preview ? items.map(i => i.id === selected ? { ...i, ...preview } : i) : items} selected={selected} setObject={setMesh} onSelect={setSelected} face={preview ? null : face} edit={faceMode ? "face" : edgeMode ? "edge" : null} onFace={faceMode || edgeMode ? (at, normal) => setFace({ at, normal }) : undefined} />
+        <Parts items={preview ? items.map(i => i.id === selected ? { ...i, ...preview } : i) : items} selected={selected} setObject={setMesh} onSelect={setSelected} face={preview || (faceMode ? item?.draft?.face : item?.draft?.bevel) ? null : face} edit={faceMode ? "face" : edgeMode ? "edge" : null} onFace={faceMode || edgeMode ? (at, normal) => setFace({ at, normal }) : undefined} />
         </group>
         {item && shown.includes(item) && !item.locked && !faceMode && !edgeMode && mesh && <TransformControls object={mesh} mode={mode} size={1.3}
           translationSnap={snap ? 0.25 : null} rotationSnap={snap ? Math.PI / 12 : null} scaleSnap={snap ? 0.25 : null}
@@ -142,12 +142,13 @@ export default function Editor({ onAI }: { onAI: () => void }) {
           {(["twist", "taper", "bend"] as const).map(k => <label key={item.id + k}>{k}
             <Num value={item.deform?.[k] ?? 0} onSet={n => patch({ deform: { ...NO_DEFORM, ...item.deform, [k]: n } })} /></label>)}
           <button onClick={() => { const r = check(geometryOf(item)); setError(`Mesh: ${r.triangles} triangles, ${r.open} open edges, ${r.nonManifold} non-manifold, ${r.degenerate} degenerate`); }}>Check</button>
+          {item.deform && <button onClick={() => patch({ deform: undefined })}>Reset shape</button>}
         </div>}
         {item.kind !== "group" && <div className="row">
           <button aria-pressed={faceMode} onClick={() => { if (!faceMode && (item.deform || item.mirror || item.array)) return setError("Face editing works before deform, mirror and array. Reset them first."); setFaceMode(!faceMode); setEdgeMode(false); }}>Face</button>
           <button aria-pressed={edgeMode} onClick={() => { if (!edgeMode && (item.deform || item.mirror || item.array)) return setError("Bevel works before deform, mirror and array. Reset them first."); setEdgeMode(!edgeMode); setFaceMode(false); }}>Edge</button>
         </div>}
-        {(faceMode || edgeMode) && item.kind !== "group" && <EditTools key={item.id + edgeMode} item={item} edit={faceMode ? "face" : "edge"} pick={face} preview={setPreview} apply={patch} />}
+        {(faceMode || edgeMode) && item.kind !== "group" && <EditTools key={item.id + faceMode} item={item} edit={faceMode ? "face" : "edge"} pick={face} preview={setPreview} save={patch} />}
         {item.kind !== "group" && <Modifiers item={item} triangles={(geometryOf(item).index?.count ?? geometryOf(item).getAttribute("position").count) / 3} patch={patch} fail={setError} Num={Num} />}
         <div className="row">
           <input type="color" aria-label="Color" value={item.color} onChange={e => patch({ color: e.target.value })} />

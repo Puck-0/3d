@@ -106,13 +106,16 @@ function create(node: Node): THREE.BufferGeometry {
 const READY = new Set(["box", "sphere", "cylinder", "cone", "plane", "torus", "rbox", "extrude", "loft", "nurbs"]);
 
 export function geometryOf(item: Item) {
-  const key = item.kind + JSON.stringify(item.params ?? "") + JSON.stringify([item.deform, item.mirror, item.array, item.faces, item.bevels, item.surface]);
+  const key = item.kind + JSON.stringify(item.params ?? "") + JSON.stringify([item.deform, item.mirror, item.array, item.faces, item.bevels, item.surface, item.draft]);
   let g = cache.get(key);
   if (!g) {
     const raw = build(item);
     const base = READY.has(item.kind) ? raw : shade(raw);
-    const faced = item.faces?.length ? faceOps(base, item.faces) : base;
-    const cut = item.bevels?.length ? bevel(faced, item.bevels) : faced;
+    // Applied operations first, then the unapplied draft of the same kind.
+    const faces = [...(item.faces ?? []), ...(item.draft?.face ? [item.draft.face] : [])];
+    const bevels = [...(item.bevels ?? []), ...(item.draft?.bevel ? [item.draft.bevel] : [])];
+    const faced = faces.length ? faceOps(base, faces) : base;
+    const cut = bevels.length ? bevel(faced, bevels) : faced;
     const shaped = item.surface ? surface(cut, item.surface) : cut;
     cache.set(key, (g = repeat(item.deform ? deform(shaped, item.deform) : shaped, item.mirror, item.array)));
   }
